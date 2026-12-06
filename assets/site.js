@@ -113,3 +113,30 @@
     window.addEventListener('resize', fitHomeTitle);
   });
 }());
+
+(function(){
+ document.addEventListener('DOMContentLoaded',function(){
+  var browser=document.querySelector('.publication-browser');if(!browser)return;
+  var buttons=Array.from(browser.querySelectorAll('[data-paper-kind]'));
+  var year=browser.querySelector('.publication-year');
+  var allLabel=year.options[0].textContent;
+  var papers=Array.from(browser.querySelectorAll('.publication[data-kind]'));
+  var groups=Array.from(browser.querySelectorAll('.publication-year-group'));
+  var kind='conference';
+  function update(){
+   var count=0;
+   groups.forEach(function(group){var visible=0;group.querySelectorAll('.publication').forEach(function(p){p.hidden=p.dataset.kind!==kind||(year.value!=='all'&&year.value!==group.dataset.year);if(!p.hidden)visible++;});group.hidden=visible===0;count+=visible;});
+   browser.querySelector('.publication-filter-empty').hidden=count>0;
+  }
+  function changeKind(next){
+   var priorYear=year.value;kind=next;
+   buttons.forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.paperKind===kind));});
+   year.replaceChildren(new Option(allLabel,'all'));
+   groups.forEach(function(group){if(Array.from(group.querySelectorAll('.publication')).some(function(p){return p.dataset.kind===kind;}))year.add(new Option(group.dataset.year,group.dataset.year));});
+   year.value=Array.from(year.options).some(function(o){return o.value===priorYear;})?priorYear:'all';
+   update();
+  }
+  buttons.forEach(function(b){b.addEventListener('click',function(){changeKind(b.dataset.paperKind);});});
+  year.addEventListener('change',update);changeKind(kind);
+ });
+}());

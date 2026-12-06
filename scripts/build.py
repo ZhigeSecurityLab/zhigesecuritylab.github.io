@@ -1,5 +1,6 @@
 """Bilingual static site generator with Markdown news support; Python 3.9+."""
 import publications
+import ccf
 from pathlib import Path
 from html import escape
 from urllib.parse import urlsplit, quote
@@ -128,35 +129,56 @@ def news_list(data, lang):
     return f'<ul class="plain-list">{rows}</ul>' if rows else empty("最新动态待更新。" if lang == "zh" else "News and updates will be added.")
 
 
+def publication_authors(paper, lang):
+    details=paper.get("author_details")
+    if not details:
+        return e(paper.get("authors", ""))
+    result=[]
+    for author in details:
+        name=e(author["name"])
+        markers=("#" if author.get("equal_contribution") else "")+("*" if author.get("corresponding") else "")
+        if author.get("lab_author"):
+            name=f'<strong class="publication-lab-author">{name}</strong>'
+        if markers:
+            name+=f'<sup class="author-marker">{markers}</sup>'
+        result.append(name)
+    badges=[]
+    gao=next((a for a in details if a.get("lab_author")),{})
+    if gao.get("equal_contribution"):
+        badges.append("共同一作" if lang=="zh" else "Co-first author")
+    if gao.get("corresponding"):
+        badges.append("通讯作者" if lang=="zh" else "Corresponding author")
+    return ", ".join(result)+(' <span class="publication-author-role">'+" · ".join(badges)+"</span>" if badges else "")
+
+
 def publication_list(items, lang):
-    selected = [p for p in items if p.get("selected")]
+    selected = [ccf.classify(dict(p)) for p in items if p.get("selected")]
     if not selected:
         return ""
-    result = '<div class="faculty-publications">'
-    for kind, title in (("conference", "会议论文" if lang == "zh" else "Conference Papers"), ("journal", "期刊论文" if lang == "zh" else "Journal Articles"), ("other", "其他成果" if lang == "zh" else "Other Works")):
-        group = [p for p in selected if p.get("kind", "other") == kind]
-        if not group:
-            continue
-        result += f'<h2>{title}</h2>'
-        for tier in publications.TIERS:
-            papers = [p for p in group if p.get("tier", "Unrated") == tier]
-            if not papers:
-                continue
-            label = ("未分级" if lang == "zh" else "Unrated") if tier == "Unrated" else f'{tier} · ' + ("作者确认层次" if lang == "zh" else "Author-assigned tier")
-            result += f'<h3>{label}</h3><ul class="plain-list">'
-            for p in sorted(papers, key=lambda x: (-x["year"], x["title"])):
-                title = e(p["title"])
-                if p.get("url"):
-                    title = f'<a href="{link(p["url"])}">{title}</a>'
-                actions = f'<a href="{link(p["pdf_url"])}" target="_blank" rel="noopener">PDF ↗</a>' if p.get("pdf_url") else '<span class="muted">PDF ' + ("待补充" if lang == "zh" else "unavailable") + '</span>'
-                if p.get("bibtex"):
-                    actions += f'<a download="citation.bib" href="data:application/x-bibtex;charset=utf-8,{quote(p["bibtex"], safe="")}">BibTeX ↓</a><details><summary>View BibTeX</summary><pre><code>{e(p["bibtex"])}</code></pre></details>'
-                else:
-                    actions += '<span class="muted"> · BibTeX ' + ("待补充" if lang == "zh" else "unavailable") + '</span>'
-                result += f'<li class="publication"><h3>{title}</h3><p>{e(p.get("authors", ""))}</p><p class="muted">{e(p.get("venue", ""))} · {p["year"]}</p><div class="publication-actions">{actions}</div></li>'
-            result += '</ul>'
-    return result + '</div>'
-
+    zh = lang == "zh"
+    kinds = [("conference", "会议论文" if zh else "Conference Papers"), ("journal", "期刊论文" if zh else "Journal Articles")]
+    if any(p.get('kind', 'other') == 'other' for p in selected):
+        kinds.append(('other', '其他成果' if zh else 'Other Works'))
+    result = '<div class="publication-browser"><div class="publication-toolbar"><div class="publication-kinds" role="group" aria-label="'+('论文类型' if zh else 'Publication type')+'">'
+    for i, (kind, label) in enumerate(kinds):
+        result += f'<button type="button" data-paper-kind="{kind}" aria-pressed="{"true" if i == 0 else "false"}">{label}</button>'
+    result += '</div><label class="publication-year-label">'+('年份' if zh else 'Year')+' <select class="publication-year"><option value="all">'+('全部年份' if zh else 'All years')+'</option></select></label></div>'
+    result += '<p class="publication-filter-empty" hidden>'+('该分类暂无论文。' if zh else 'No publications in this category yet.')+'</p><div class="publication-results">'
+    for year in sorted({p['year'] for p in selected}, reverse=True):
+        result += f'<section class="publication-year-group" data-year="{year}"><h2>{year}</h2><ul class="plain-list">'
+        for p in sorted([p for p in selected if p['year'] == year], key=lambda p:(p.get('display_order',9999),p['title'])):
+            title = e(p['title'])
+            if p.get('url'):
+                title = f'<a href="{link(p["url"])}">{title}</a>'
+            actions = f'<a href="{link(p["pdf_url"])}" target="_blank" rel="noopener">PDF ↗</a>' if p.get('pdf_url') else '<span class="muted">PDF '+('待补充' if zh else 'unavailable')+'</span>'
+            if p.get('bibtex'):
+                actions += f'<a download="citation.bib" href="data:application/x-bibtex;charset=utf-8,{quote(p["bibtex"],safe="")}">BibTeX ↓</a><details><summary>View BibTeX</summary><pre><code>{e(p["bibtex"])}</code></pre></details>'
+            award = f'<p class="publication-award">{e(p["award"])}</p>' if p.get('award') else ''
+            tier = 'CCF '+p['tier'] if p.get('tier') in ('A','B','C') else ('CCF 待核验' if zh else 'CCF unverified')
+            hidden = ' hidden' if p.get('kind','other') != 'conference' else ''
+            result += f'<li class="publication" data-kind="{e(p.get("kind","other"))}"{hidden}><h3>{title}</h3>{award}<p>{publication_authors(p,lang)}</p><p class="muted">{e(p.get("venue",""))} <span class="publication-ccf">[{tier}]</span> · {p["year"]}</p><div class="publication-actions">{actions}</div></li>'
+        result += '</ul></section>'
+    return result+'</div></div>'
 
 def members(data, lang, category):
     items = [person for person in data[lang]["people"] if person["category"] == category]
@@ -291,7 +313,7 @@ def render(data, lang, page="home", category=None):
 <link rel="canonical" href="{e(base + '/' + canonical_path)}">
 <link rel="alternate" hreflang="en" href="{e(base + '/' + en_path)}"><link rel="alternate" hreflang="zh-CN" href="{e(base + '/' + zh_path)}">
 <link rel="alternate" hreflang="x-default" href="{e(base + '/' + en_path)}">
-<link rel="icon" type="image/jpeg" href="{prefix}assets/logo.jpg"><script src="{prefix}assets/site.js?v=title-fit-1"></script><link rel="stylesheet" href="{prefix}assets/style.css?v=title-fit-1"><link rel="stylesheet" href="{prefix}assets/appearance.css">
+<link rel="icon" type="image/jpeg" href="{prefix}assets/logo.jpg"><script src="{prefix}assets/site.js?v=publications-2"></script><link rel="stylesheet" href="{prefix}assets/style.css?v=publications-2"><link rel="stylesheet" href="{prefix}assets/appearance.css">
 </head><body>
 <a class="skip-link" href="#main">{'跳转到正文' if zh else 'Skip to content'}</a>
 <div class="site-shell"><aside class="sidebar">
