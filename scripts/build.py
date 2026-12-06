@@ -291,7 +291,7 @@ def render(data, lang, page="home", category=None):
 <link rel="canonical" href="{e(base + '/' + canonical_path)}">
 <link rel="alternate" hreflang="en" href="{e(base + '/' + en_path)}"><link rel="alternate" hreflang="zh-CN" href="{e(base + '/' + zh_path)}">
 <link rel="alternate" hreflang="x-default" href="{e(base + '/' + en_path)}">
-<link rel="icon" type="image/jpeg" href="{prefix}assets/logo.jpg"><script src="{prefix}assets/site.js"></script><link rel="stylesheet" href="{prefix}assets/style.css"><link rel="stylesheet" href="{prefix}assets/appearance.css">
+<link rel="icon" type="image/jpeg" href="{prefix}assets/logo.jpg"><script src="{prefix}assets/site.js?v=title-fit-1"></script><link rel="stylesheet" href="{prefix}assets/style.css?v=title-fit-1"><link rel="stylesheet" href="{prefix}assets/appearance.css">
 </head><body>
 <a class="skip-link" href="#main">{'跳转到正文' if zh else 'Skip to content'}</a>
 <div class="site-shell"><aside class="sidebar">

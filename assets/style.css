@@ -679,3 +679,5 @@ body::before {
  :root:not([data-theme="light"]) .brand-logo-day{display:none}
  :root:not([data-theme="light"]) .brand-logo-night{display:block}
 }
+
+@media(min-width:681px){#about h1{white-space:nowrap}#about h1 .affiliation{display:inline}}

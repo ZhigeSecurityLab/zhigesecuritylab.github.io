@@ -90,3 +90,26 @@
     loadCounter();
   });
 }());
+
+/* Keep the desktop lab name and affiliation on one line without overflowing. */
+(function () {
+  function fitHomeTitle() {
+    var title = document.querySelector('#about h1');
+    if (!title) return;
+    title.style.removeProperty('font-size');
+    if (window.matchMedia('(max-width:680px)').matches) return;
+    var available = title.clientWidth;
+    var range = document.createRange();
+    range.selectNodeContents(title);
+    var width = range.getBoundingClientRect().width;
+    if (width > available && available > 0) {
+      var size = parseFloat(getComputedStyle(title).fontSize);
+      title.style.fontSize = (size * available / width * 0.99) + 'px';
+    }
+  }
+  document.addEventListener('DOMContentLoaded', function () {
+    fitHomeTitle();
+    if (document.fonts) document.fonts.ready.then(fitHomeTitle);
+    window.addEventListener('resize', fitHomeTitle);
+  });
+}());
