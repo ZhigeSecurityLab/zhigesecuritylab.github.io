@@ -670,3 +670,12 @@ body::before {
   :root[data-theme="dark"] body::before { opacity:.05; }
 }
 @media print { body::before { display:none; } }
+
+/* Night logo uses transparent negative space to match the page background. */
+.brand-logo-night{display:none;background:transparent}
+:root[data-theme="dark"] .brand-logo-day{display:none}
+:root[data-theme="dark"] .brand-logo-night{display:block}
+@media(prefers-color-scheme:dark){
+ :root:not([data-theme="light"]) .brand-logo-day{display:none}
+ :root:not([data-theme="light"]) .brand-logo-night{display:block}
+}
