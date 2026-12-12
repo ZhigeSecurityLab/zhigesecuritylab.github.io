@@ -19,9 +19,12 @@ MARKDOWN = MarkdownIt("js-default")
 
 # Older portable editors can still submit the original default filenames.
 LEGACY_AVATARS = {
-    "assets/people/default-male.svg": "assets/people/default-male.webp",
-    "assets/people/default-female.svg": "assets/people/default-female.webp",
-    "assets/people/default-student.png": "assets/people/default-student.webp",
+    "assets/people/default-male.svg": "assets/people/default-male-v2.webp",
+    "assets/people/default-male.webp": "assets/people/default-male-v2.webp",
+    "assets/people/default-female.svg": "assets/people/default-female-v2.webp",
+    "assets/people/default-female.webp": "assets/people/default-female-v2.webp",
+    "assets/people/default-student.png": "assets/people/default-student-v2.webp",
+    "assets/people/default-student.webp": "assets/people/default-student-v2.webp",
 }
 DEFAULT_AVATARS = set(LEGACY_AVATARS) | set(LEGACY_AVATARS.values())
 

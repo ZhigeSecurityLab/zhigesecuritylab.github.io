@@ -900,14 +900,14 @@
         "role": "Professor",
         "url": "",
         "bio_markdown": "He is a Professor at Southeast University. Before that, he was a Lecturer (equivalent to an Assistant Professor in the US) at the University of Western Australia. Prior to that, he was a tenured Research Scientist and subsequently a Senior Research Scientist at Data61, CSIRO. He is a Senior Member of IEEE.\n\n## Editor\n\n- Senior Area Editor (Sep 2026—), *IEEE Transactions on Information Forensics and Security*\n- Associate Editor (Jan 2024—), *IEEE Transactions on Neural Networks and Learning Systems*\n- Associate Editor (Oct 2024—Oct 2026), *IEEE Transactions on Information Forensics and Security*\n\n## PC Member\n\n- 2027: USENIX Security, NDSS, AsiaCCS, EuroS&P, SaTML, ACISP, ASP-DAC\n- 2026: CCS, USENIX Security, ACSAC, EuroS&P, WWW, ICDCS, ACISP, IEEE GLOBECOM, IEEE CIC\n- 2025: AsiaCCS, ACSAC\n- 2024: AsiaCCS, ICDCS, ESORICS\n- 2023: ATS\n\n",
-        "avatar": "assets/people/default-male.webp"
+        "avatar": "assets/people/default-male-v2.webp"
       },
       {
         "category": "phd",
         "name": "Yang Bai",
         "role": "2026.09–",
         "url": "",
-        "avatar": "assets/people/default-student.webp",
+        "avatar": "assets/people/default-student-v2.webp",
         "description": ""
       },
       {
@@ -915,7 +915,7 @@
         "name": "Jiale Xi",
         "role": "2026.09–",
         "url": "",
-        "avatar": "assets/people/default-student.webp",
+        "avatar": "assets/people/default-student-v2.webp",
         "description": ""
       },
       {
@@ -923,7 +923,7 @@
         "name": "Zhengfei Lian",
         "role": "2026.09–",
         "url": "",
-        "avatar": "assets/people/default-student.webp",
+        "avatar": "assets/people/default-student-v2.webp",
         "description": ""
       },
       {
@@ -931,7 +931,7 @@
         "name": "Siji Zhou",
         "role": "Incoming 2027.09",
         "url": "",
-        "avatar": "assets/people/default-student.webp",
+        "avatar": "assets/people/default-student-v2.webp",
         "description": ""
       },
       {
@@ -939,7 +939,7 @@
         "name": "Junyu Zhu",
         "role": "Incoming 2027.09",
         "url": "",
-        "avatar": "assets/people/default-student.webp",
+        "avatar": "assets/people/default-student-v2.webp",
         "description": ""
       }
     ],
@@ -1841,14 +1841,14 @@
         "role": "教授",
         "url": "",
         "bio_markdown": "现任东南大学教授。此前曾任西澳大学讲师（长期职位），以及澳大利亚联邦科学与工业研究组织（CSIRO）Data61研究科学家（长期职位）和高级研究科学家（长期职位）。IEEE高级会员。\n\n# 编委任职\n\n- 高级领域编辑 (Sep 2026—), *IEEE Transactions on Information Forensics and Security*\n- 副编辑 (Jan 2024—), *IEEE Transactions on Neural Networks and Learning Systems*\n- 副编辑 (Oct 2024—Oct 2026), *IEEE Transactions on Information Forensics and Security*\n\n# 程序委员会委员\n\n- 2027年：USENIX Security、NDSS、AsiaCCS、EuroS&P、SaTML、ACISP、ASP-DAC\n- 2026年：CCS、USENIX Security、ACSAC、EuroS&P、WWW、ICDCS、ACISP、IEEE GLOBECOM、IEEE CIC\n- 2025年：AsiaCCS、ACSAC\n- 2024年：AsiaCCS、ICDCS、ESORICS\n- 2023年：ATS",
-        "avatar": "assets/people/default-male.webp"
+        "avatar": "assets/people/default-male-v2.webp"
       },
       {
         "category": "phd",
         "name": "柏杨",
         "role": "2026.09–",
         "url": "",
-        "avatar": "assets/people/default-student.webp",
+        "avatar": "assets/people/default-student-v2.webp",
         "description": ""
       },
       {
@@ -1856,7 +1856,7 @@
         "name": "奚家乐",
         "role": "2026.09–",
         "url": "",
-        "avatar": "assets/people/default-student.webp",
+        "avatar": "assets/people/default-student-v2.webp",
         "description": ""
       },
       {
@@ -1864,7 +1864,7 @@
         "name": "连正飞",
         "role": "2026.09–",
         "url": "",
-        "avatar": "assets/people/default-student.webp",
+        "avatar": "assets/people/default-student-v2.webp",
         "description": ""
       },
       {
@@ -1872,7 +1872,7 @@
         "name": "周嗣杰",
         "role": "预计 2027.09 入学",
         "url": "",
-        "avatar": "assets/people/default-student.webp",
+        "avatar": "assets/people/default-student-v2.webp",
         "description": ""
       },
       {
@@ -1880,7 +1880,7 @@
         "name": "朱俊羽",
         "role": "预计 2027.09 入学",
         "url": "",
-        "avatar": "assets/people/default-student.webp",
+        "avatar": "assets/people/default-student-v2.webp",
         "description": ""
       }
     ],
