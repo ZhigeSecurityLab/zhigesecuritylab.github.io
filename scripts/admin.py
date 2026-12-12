@@ -19,7 +19,10 @@ from urllib.request import urlopen
 
 from build import ROOT, OUT, MARKDOWN, build, validate
 from appearance import FIELDS
-import publish
+if (ROOT / "PLATFORM").is_file():
+    publish = None  # The portable faculty package excludes the site-wide publisher.
+else:
+    import publish
 
 CONTENT = ROOT / "content/site.json"
 LOCAL = ROOT / ".local"

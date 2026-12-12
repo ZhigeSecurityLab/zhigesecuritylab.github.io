@@ -38,13 +38,13 @@ class FacultyEditorTests(unittest.TestCase):
         paper = dict(id="doi:10.1234/test", title="Paper", authors="Author", venue="Venue", year=2026,
                      kind="conference", tier="Unrated", selected=True, doi="10.1234/test", url="", pdf_url="", bibtex="")
         for lang in ("en", "zh"):
-            submitted[lang].update(orcid="https://orcid.org/0000-0001-6029-5064", publications=[paper])
+            submitted[lang].update(orcid="https://orcid.org/0000-0000-0000-0001", publications=[paper])
         updated = faculty.merge(source, submitted)
         validate(updated)
-        self.assertEqual(faculty.own_record(updated, "en")["orcid"], "0000-0001-6029-5064")
+        self.assertEqual(faculty.own_record(updated, "en")["orcid"], "0000-0000-0000-0001")
         self.assertEqual(updated["en"]["publications"], source["en"]["publications"])
         legacy = faculty.merge(updated, self.submitted("assets/people/default-female.svg"))
-        self.assertEqual(faculty.own_record(legacy, "en")["publications"], [paper])
+        self.assertEqual(faculty.own_record(legacy, "en")["publications"][0]["id"], paper["id"])
         self.assertEqual(legacy["en"]["recruitment"], source["en"]["recruitment"])
 
     def test_authorized_faculty_sync_prefers_current_api_over_cdn(self):
@@ -53,6 +53,30 @@ class FacultyEditorTests(unittest.TestCase):
             self.assertEqual(faculty.fetch_remote(), self.data)
             self.assertIn("contents/content/site.json", request.call_args.args[0][1])
             raw.assert_not_called()
+
+    def test_fresh_faculty_loads_production_identity_without_orcid_defaults(self):
+        production = json.loads(subprocess.check_output(["git", "show", "main:content/site.json"], cwd=faculty.ROOT))
+        with tempfile.TemporaryDirectory() as temp:
+            root=Path(temp);content=root/'site.json';content.write_text(json.dumps(production))
+            baseline=root/'.local/baseline.json'
+            with patch.object(faculty.admin,'CONTENT',content), patch.object(faculty,'OWNER','garrisongys'), patch.object(faculty,'BRANCH','main'), patch.object(faculty,'STUDENT',False), patch.object(faculty,'ROOT',root), patch.object(faculty,'BASELINE',baseline), patch.object(faculty,'fetch_remote',return_value=production), patch.object(faculty,'validate'), patch.object(faculty,'urlopen') as fetch:
+                for lang in ('en','zh'):
+                    for person in production[lang]['people']:
+                        target=root/person['avatar'];target.parent.mkdir(parents=True,exist_ok=True);target.write_bytes(b'photo')
+                faculty.sync_on_start()
+                state=faculty.current_state()
+                self.assertEqual(state['owner'],'garrisongys');self.assertEqual(state['branch'],'main')
+                self.assertEqual(state['profiles']['en']['name'],'Yansong (Garrison) Gao')
+                self.assertEqual(state['orcid'],'');self.assertEqual(state['publications'],production['en']['publications'])
+                self.assertEqual(state['sync']['state'],'synced')
+                edited=json.loads(content.read_text());edited['en']['people'][0]['name']='Local draft';content.write_text(json.dumps(edited))
+                faculty.sync_on_start()
+                self.assertEqual(json.loads(content.read_text())['en']['people'][0]['name'],'Local draft')
+                faculty.sync_on_start(force=True)
+                backups=list((root/'.local/backups').glob('*.json'))
+                self.assertEqual(len(backups),1)
+                self.assertEqual(json.loads(backups[0].read_text())['en']['people'][0]['name'],'Local draft')
+                self.assertEqual(json.loads(content.read_text())['en']['people'][0]['name'],'Yansong (Garrison) Gao')
 
     def test_recruitment_can_be_edited_before_faculty_photo_exists(self):
         source = copy.deepcopy(self.data)

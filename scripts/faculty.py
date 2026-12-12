@@ -5,6 +5,7 @@ from urllib.parse import urlsplit, unquote
 import base64
 import copy
 import hashlib
+from datetime import datetime
 import json
 import mimetypes
 import os
@@ -20,6 +21,7 @@ from urllib.request import Request, urlopen
 import certifi
 
 import admin
+import updates
 import publications
 from build import DEFAULT_AVATARS, ROOT, OUT, MARKDOWN, build, validate
 from media import store_avatar
@@ -29,6 +31,7 @@ if hasattr(sys.stdout, "reconfigure"):
 if hasattr(sys.stderr, "reconfigure"):
     sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
+VERSION = (ROOT / "VERSION").read_text().strip() if (ROOT / "VERSION").is_file() else "dev"
 OWNER = "garrisongys"
 BRANCH = "main"
 STUDENT = False
@@ -39,10 +42,12 @@ BASELINE = ROOT / ".local/faculty-baseline.json"
 BINDING = ROOT / ".local/member-binding-main.json"
 TOKEN = secrets.token_urlsafe(32)
 AUTH_STATE = {"state": "idle"}
+SYNC_STATE = {"state": "idle", "message": "尚未同步"}
 LOCK = threading.Lock()
 FIELDS = ("name", "role", "url", "bio_markdown", "description")
 DRAFT_AVATAR = "assets/people/draft-preview.jpg"
 DRAFT_NAMES = {"en": "Faculty preview", "zh": "教师资料预览"}
+
 SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
 
 
@@ -52,8 +57,12 @@ def gh(args, payload=None):
         raise RuntimeError("请先安装 GitHub CLI。")
     env = dict(os.environ, GH_CONFIG_DIR=str(CONFIG), GH_PROMPT_DISABLED="1", GH_NO_UPDATE_NOTIFIER="1")
     result = subprocess.run([binary] + args, input=json.dumps(payload) if payload is not None else None,
-                            text=True, capture_output=True, cwd=ROOT, env=env, timeout=35)
+                            encoding="utf-8", errors="replace", capture_output=True, cwd=ROOT, env=env, timeout=35)
     if result.returncode:
+        if "401" in result.stderr or "gh auth login" in result.stderr:
+            raise RuntimeError("GitHub 未登录或授权失效，请重新连接 GitHub。")
+        if "403" in result.stderr:
+            raise RuntimeError("GitHub 拒绝访问 (403)，请检查组织授权、写权限或请求限额。")
         if "404" in result.stderr:
             raise FileNotFoundError("GitHub 文件不存在")
         if "409" in result.stderr or "422" in result.stderr:
@@ -64,7 +73,7 @@ def gh(args, payload=None):
 
 def gh_binary():
     bundled = ROOT / ("gh.exe" if os.name == "nt" else "gh")
-    return str(bundled) if bundled.is_file() else admin.publish.gh_path()
+    return str(bundled) if bundled.is_file() else (admin.publish.gh_path() if admin.publish else shutil.which("gh"))
 
 
 def connection():
@@ -79,8 +88,8 @@ def connection():
             select_student_owner(user)
         return {"installed": True, "connected": user.lower() == OWNER.lower() and allowed,
                 "account": user, "login": dict(AUTH_STATE)}
-    except (RuntimeError, subprocess.TimeoutExpired) as exc:
-        return {"installed": True, "connected": False, "account": user, "login": dict(AUTH_STATE), "error": str(exc) if user else ""}
+    except (RuntimeError, OSError, subprocess.TimeoutExpired) as exc:
+        return {"installed": True, "connected": False, "account": user, "login": dict(AUTH_STATE), "error": str(exc)}
 
 
 def login():
@@ -102,7 +111,7 @@ def _login():
             env["GH_BROWSER"] = "/usr/bin/true"
         process = subprocess.Popen([gh_binary(), "auth", "login", "--web", "--hostname", "github.com",
                                     "--git-protocol", "https"], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                                   stderr=subprocess.STDOUT, text=True, cwd=ROOT, env=env)
+                                   stderr=subprocess.STDOUT, encoding="utf-8", errors="replace", cwd=ROOT, env=env)
         process.stdin.write("\n")
         process.stdin.flush()
         timer = threading.Timer(900, process.terminate)
@@ -116,8 +125,13 @@ def _login():
         finally:
             timer.cancel()
         AUTH_STATE.pop("code", None)
-        AUTH_STATE.update(state="success" if exit_code == 0 and connection()["connected"] else "error",
-                          message=f"{OWNER} 已连接。" if exit_code == 0 and connection()["connected"] else "账号或仓库写入权限不匹配，请检查后重试。")
+        status = connection() if exit_code == 0 else {}
+        if status.get("connected"):
+            AUTH_STATE.update(state="success", message=f"{OWNER} 已连接。")
+        elif status.get("account") and status["account"].lower() != OWNER.lower():
+            AUTH_STATE.update(state="error", message=f"GitHub 已授权，当前账号与维护对象 {OWNER} 不匹配。")
+        else:
+            AUTH_STATE.update(state="error", message="请检查 GitHub 授权状态及仓库写入权限。")
     except Exception:
         AUTH_STATE.update(state="error", message="连接失败，请检查 GitHub CLI 和网络。")
 
@@ -180,6 +194,18 @@ def bind_member(data):
     os.replace(candidate, BINDING)
 
 
+def shared_papers(data, lang):
+    if STUDENT or OWNER.lower() != "garrisongys":
+        return []
+    return [paper for paper in data[lang].get("publications", [])
+            if any(a.get("lab_author") and a.get("name") == "Yansong Gao"
+                   for a in paper.get("author_details", []))]
+
+
+def papers(data, lang):
+    return shared_papers(data, lang) + (own_record(data, lang) or {}).get("publications", [])
+
+
 def merge(data, submitted=None, recruitment=None):
     result = copy.deepcopy(data)
     if submitted is not None:
@@ -204,11 +230,33 @@ def merge(data, submitted=None, recruitment=None):
                 record = {"category": category, "github_username": OWNER}
                 result[lang]["people"].append(record)
             for field in FIELDS:
-                record[field] = source.get(field, "")
+                if field in record or source.get(field) or field != "description":
+                    record[field] = source.get(field, "")
             if not STUDENT:
                 for key, default in (("orcid", ""), ("publications", [])):
-                    if key in source:
+                    if key in source and (source[key] or key in record):
                         record[key] = (publications.orcid_id(source[key]) if source[key] else "") if key == "orcid" else copy.deepcopy(source[key])
+                if "publications" in source:
+                    publications.validate_profile(record)
+                    shared = {p["id"]: p for p in shared_papers(result, lang)}
+                    personal = []
+                    for paper in record.get("publications", []):
+                        old = shared.get(paper["id"])
+                        if old is None:
+                            personal.append(paper)
+                        elif paper != old:
+                            if paper.get("authors") != old.get("authors"):
+                                raise ValueError("已有论文含作者贡献标记，请联系管理员一并调整署名。")
+                            changed = any(old[k] != paper[k] for k in ("venue", "kind"))
+                            old.update(paper)
+                            if changed:
+                                publications.classify(old)
+                    if personal or "publications" in (own_record(data, lang) or {}):
+                        record["publications"] = personal
+                    else:
+                        record.pop("publications", None)
+                for paper in record.get("publications", []):
+                    publications.classify(paper)
                 publications.validate_profile(record)
             record["category"] = category
             record["avatar"] = avatar
@@ -255,12 +303,17 @@ def current_state():
             "category": category, "category_locked": bool(locked),
             "categories": categories, "student": STUDENT,
             "recruitment": {lang: data[lang]["recruitment"] for lang in ("en", "zh")},
-            "orcid": p["en"].get("orcid", ""), "publications": p["en"].get("publications", []),
-            "owner": OWNER, "branch": BRANCH, "revision": admin.revision(raw), "token": TOKEN}
+            "version": "v" + VERSION, "orcid": "", "publications": papers(data, "en"),
+            "sync": dict(SYNC_STATE), "owner": OWNER, "branch": BRANCH, "revision": admin.revision(raw), "token": TOKEN}
+
+
+def snapshot(data):
+    return {lang: dict(person=own_record(data, lang), shared=shared_papers(data, lang),
+                       recruitment=data[lang]["recruitment"]) for lang in ("en", "zh")}
 
 
 def profile_hash(data):
-    return hashlib.sha256(json.dumps(profiles(data), sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    return hashlib.sha256(json.dumps([profiles(data), shared_papers(data,"en"), shared_papers(data,"zh")], sort_keys=True, ensure_ascii=False).encode()).hexdigest()
 
 
 def recruitment_hash(data):
@@ -275,7 +328,7 @@ def baseline_hash(scope):
             return saved[scope + "_hash"]
     except (OSError, ValueError, KeyError):
         pass
-    if getattr(sys, "frozen", False):
+    if getattr(sys, "frozen", False) or (ROOT / "VERSION").exists():
         raise RuntimeError("尚未建立线上同步基线，请联网重新启动编辑器。")
     try:
         raw = subprocess.check_output(["git", "show", "HEAD:content/site.json"], cwd=ROOT)
@@ -286,7 +339,7 @@ def baseline_hash(scope):
 
 def save_baseline(data):
     BASELINE.parent.mkdir(exist_ok=True)
-    BASELINE.write_text(json.dumps({"branch": BRANCH, "owner": OWNER, "profile_hash": profile_hash(data),
+    BASELINE.write_text(json.dumps({"base": snapshot(data), "branch": BRANCH, "owner": OWNER, "profile_hash": profile_hash(data),
                                     "recruitment_hash": recruitment_hash(data),
                                     "local_sha": admin.revision(admin.CONTENT.read_bytes())}))
 
@@ -300,20 +353,24 @@ def fetch_remote():
         return json.loads(base64.b64decode(gh(["api", api_path])["content"]))
     except (RuntimeError, FileNotFoundError, subprocess.TimeoutExpired):
         pass
-    endpoint = f"https://raw.githubusercontent.com/{REPO}/{BRANCH}/content/site.json"
+    endpoint = "https://api.github.com/" + api_path
     with urlopen(Request(endpoint, headers={"User-Agent": "Zhige-faculty-editor"}), timeout=20, context=SSL_CONTEXT) as response:
-        return json.load(response)
+        return json.loads(base64.b64decode(json.load(response)["content"]))
 
 
-def sync_on_start():
+def sync_on_start(force=False):
     """Refresh a clean portable copy while preserving edits from a previous session."""
     try:
         saved = json.loads(BASELINE.read_text())
     except (OSError, ValueError):
         saved = {}
     local_raw = admin.CONTENT.read_bytes()
-    if saved.get("branch") == BRANCH and saved.get("local_sha") != admin.revision(local_raw):
-        print("检测到未发布的本地修改，保留当前资料。", flush=True)
+    if not force and not saved and (ROOT / ".local/unsynced-draft").exists():
+        SYNC_STATE.update(state="local_draft", message="未建立线上基线。请复制草稿后重新读取正式资料。")
+        return
+    if not force and saved.get("branch") == BRANCH and saved.get("local_sha") != admin.revision(local_raw):
+        SYNC_STATE.update(state="local_draft", message="已保留本地未发布草稿。可点击重新读取正式资料；现有资料会先备份。")
+        print(SYNC_STATE["message"], flush=True)
         return
     try:
         remote = fetch_remote()
@@ -332,11 +389,18 @@ def sync_on_start():
                     target.parent.mkdir(parents=True, exist_ok=True)
                     target.write_bytes(raw)
         validate(remote)
+        if force:
+            backup = ROOT / (".local/backups/faculty-before-sync-" + datetime.now().strftime("%Y%m%d-%H%M%S-%f") + ".json")
+            backup.parent.mkdir(parents=True, exist_ok=True)
+            backup.write_bytes(local_raw)
         admin.CONTENT.write_text(json.dumps(remote, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
         save_baseline(remote)
-        print(f"已同步 GitHub {BRANCH} 分支的最新内容。", flush=True)
+        (ROOT / ".local/unsynced-draft").unlink(missing_ok=True)
+        SYNC_STATE.update(state="synced", message=f"已读取 GitHub {BRANCH} 最新资料 · {OWNER} · {datetime.now().strftime('%Y-%m-%d %H:%M')}")
+        print(SYNC_STATE["message"], flush=True)
     except Exception as exc:
-        print(f"未能同步线上内容，使用本地副本：{exc}", flush=True)
+        SYNC_STATE.update(state="error", message=f"暂未同步成功，当前为本地副本：{exc}。请联网后点击重新读取资料。")
+        print(SYNC_STATE["message"], flush=True)
 
 
 def select_student_owner(user):
@@ -359,13 +423,51 @@ def blob_sha(raw):
     return hashlib.sha1(b"blob " + str(len(raw)).encode() + b"\0" + raw).hexdigest()
 
 
+def reconcile(local, remote, scopes):
+    """Apply non-overlapping field changes. Treat each paper list as one field."""
+    base = json.loads(BASELINE.read_bytes()).get("base") if BASELINE.exists() else None
+    for lang in ("en", "zh"):
+        for key in ("person", "shared", "recruitment"):
+            scope = "recruitment" if key == "recruitment" else "profile"
+            if scope not in scopes:
+                continue
+            if not base:
+                raise RuntimeError("线上资料已变化，请备份草稿并重新读取。")
+            before = base[lang][key]
+            ours = snapshot(local)[lang][key]
+            theirs = snapshot(remote)[lang][key]
+            if theirs == before or ours == theirs:
+                continue
+            if isinstance(before, dict) and isinstance(ours, dict) and isinstance(theirs, dict):
+                for field in set(before) | set(ours) | set(theirs):
+                    if theirs.get(field) == before.get(field) or ours.get(field) == theirs.get(field):
+                        continue
+                    if ours.get(field) != before.get(field):
+                        raise RuntimeError(f"{lang} 的 {key}.{field} 双方均有修改。草稿已保留，请复制修改后重新读取并核对。")
+                    if field in theirs:
+                        ours[field] = theirs[field]
+                    else:
+                        ours.pop(field, None)
+            elif key == "shared" and ours == before:
+                local[lang]["publications"] = copy.deepcopy(remote[lang]["publications"])
+            else:
+                raise RuntimeError(f"{lang} 的 {key} 与线上冲突。请复制修改后重新读取资料。")
+
+
 def publish_profile():
     if not OWNER:
         raise RuntimeError("请先连接有仓库写入权限的 GitHub 账号。")
-    if not connection()["connected"]:
+    status = connection()
+    if not status["connected"]:
+        if status.get("error"):
+            raise RuntimeError(status["error"])
+        if status.get("account"):
+            if status["account"].lower() != OWNER.lower():
+                raise RuntimeError(f"已登录 {status['account']}，此入口只允许 {OWNER}。请重新连接 GitHub。")
+            raise RuntimeError("当前账号没有仓库写权限，请检查组织授权。")
         raise RuntimeError(f"请先使用 {OWNER} 连接 GitHub，并确认仓库写入权限。")
     local = json.loads(admin.CONTENT.read_bytes())
-    local_profiles = profiles(local)
+
     scopes = {scope for scope, function in (("profile", profile_hash), ("recruitment", recruitment_hash))
               if function(local) != baseline_hash(scope)}
     if STUDENT:
@@ -375,10 +477,10 @@ def publish_profile():
     remote = json.loads(base64.b64decode(remote_file["content"]))
     if not scopes:
         return {"unchanged": True, "branch": BRANCH}
-    for scope in scopes:
-        function = profile_hash if scope == "profile" else recruitment_hash
-        if function(remote) != baseline_hash(scope):
-            raise RuntimeError(f"线上 {scope} 内容已有变化，请先同步后重试，避免覆盖他人的修改。")
+    changed = {scope for scope in scopes if (profile_hash if scope == "profile" else recruitment_hash)(remote) != baseline_hash(scope)}
+    if changed:
+        reconcile(local, remote, changed)
+    local_profiles = profiles(local)
     submitted = None
     if "profile" in scopes:
         if (not local_profiles["en"].get("avatar") or local_profiles["en"]["avatar"] == DRAFT_AVATAR
@@ -404,21 +506,24 @@ def publish_profile():
         for lang in ("en", "zh"):
             submitted[lang] = {field: local_profiles[lang].get(field, "") for field in FIELDS}
             if not STUDENT:
-                submitted[lang].update(orcid=local_profiles[lang].get("orcid", ""), publications=local_profiles[lang].get("publications", []))
+                submitted[lang].update(orcid=local_profiles[lang].get("orcid", ""), publications=papers(local, lang))
     recruitment = ({lang: local[lang]["recruitment"] for lang in ("en", "zh")}
                    if "recruitment" in scopes else None)
     updated = merge(remote, submitted, recruitment)
     raw = (json.dumps(updated, ensure_ascii=False, indent=2) + "\n").encode()
+    if len(raw) > 1_048_576:
+        raise ValueError("网站资料超过 1 MiB，请减少导入的论文或联系维护人员，避免后续读取失败。")
     result = gh(["api", "--method", "PUT", endpoint, "--input", "-"],
                 {"message": f"Update {OWNER} faculty and recruitment content", "content": base64.b64encode(raw).decode(),
                  "sha": remote_file["sha"], "branch": BRANCH})
+    admin.CONTENT.write_bytes(raw)
     save_baseline(updated)
     return {"commit": result["commit"]["sha"], "branch": BRANCH,
             "url": "https://github.com/" + REPO + "/commit/" + result["commit"]["sha"]}
 
 
 class Handler(admin.Handler):
-    server_version = "ZhigeFacultyEditor/1.0"
+    server_version = "ZhigeFacultyEditor/" + VERSION
 
     def do_GET(self):
         if not self.trusted_host():
@@ -460,11 +565,24 @@ class Handler(admin.Handler):
                 return self.send(413, {"error": "请求格式或大小无效"})
             payload = json.loads(self.rfile.read(length))
             path = urlsplit(self.path).path
+            if path in ("/api/update-check", "/api/update-install") and not STUDENT:
+                return self.send(200, updates.run(path.endswith("install"), payload.get("version")))
+            if path == "/api/sync":
+                if STUDENT or BRANCH != "main" or OWNER != "garrisongys":
+                    raise ValueError("此同步入口仅供 garrisongys 正式资料维护使用")
+                with LOCK:
+                    if payload.get("revision") != admin.revision(admin.CONTENT.read_bytes()):
+                        raise RuntimeError("本地内容已变化，请刷新后重试")
+                    sync_on_start(force=True)
+                    build()
+                    return self.send(200, current_state())
             if path == "/api/connect":
                 return self.send(200, login())
-            if path in ("/api/orcid", "/api/publication"):
+            if path in ("/api/orcid", "/api/publication", "/api/paper-search"):
                 if STUDENT:
                     raise ValueError("此接口仅供 Faculty 使用")
+                if path == "/api/paper-search":
+                    return self.send(200, publications.search_title(payload.get("title")))
                 if path == "/api/orcid":
                     return self.send(200, publications.sync(payload.get("orcid", "")))
                 item = payload.get("publication")
@@ -488,6 +606,8 @@ class Handler(admin.Handler):
                     merged = merge(json.loads(original), preview_profile(payload.get("profile")), payload.get("recruitment"))
                     validate(merged)
                     admin.save(merged, payload["revision"])
+                    if not STUDENT and not BASELINE.exists():
+                        (ROOT / ".local/unsynced-draft").touch()
                     bind_member(merged)
                     return self.send(200, current_state())
             if path == "/api/publish":
@@ -498,6 +618,8 @@ class Handler(admin.Handler):
             return self.send(404, {"error": "接口不存在"})
         except (ValueError, KeyError, TypeError, RuntimeError) as exc:
             return self.send(409, {"error": str(exc)})
+        except subprocess.TimeoutExpired:
+            return self.send(504, {"error":"GitHub 超时，请检查网络和远程提交状态后重试。"})
         except Exception as exc:
             self.log_error("Faculty editor error: %r", exc)
             return self.send(500, {"error": "操作失败，请查看启动终端。"})
@@ -509,13 +631,18 @@ if __name__ == "__main__":
     parser.add_argument("--port", type=int, default=8002)
     parser.add_argument("--open", action="store_true")
     parser.add_argument("--user", default="garrisongys", choices=("garrisongys", "zhengfeiLian"))
-    parser.add_argument("--branch", default="main", choices=("main", "faculty-editor-test", "member-editor-test", "faculty-publications-test"))
+    parser.add_argument("--branch", default="main", choices=("main", "faculty-editor-test", "member-editor-test", "faculty-publications-test", "faculty-ccf-test"))
     parser.add_argument("--student", action="store_true", help="Self-service member editor; account comes from GitHub login")
+    parser.add_argument("--check-package", action="store_true")
     args = parser.parse_args()
+    if args.check_package:
+        build()
+        current_state()
+        sys.exit(0)
     STUDENT = args.student
     OWNER = "" if STUDENT else args.user
     BRANCH = args.branch
-    if not STUDENT and (OWNER, BRANCH) not in {("garrisongys", "main"), ("zhengfeiLian", "faculty-editor-test"), ("zhengfeiLian", "faculty-publications-test")}:
+    if not STUDENT and (OWNER, BRANCH) not in {("garrisongys", "main"), ("zhengfeiLian", "faculty-editor-test"), ("zhengfeiLian", "faculty-publications-test"), ("zhengfeiLian", "faculty-ccf-test")}:
         parser.error("账号与目标分支不匹配")
     UI = ROOT / ("student_editor" if STUDENT else "faculty_editor")
     CONFIG = ROOT / (".local/member-github-auth" if STUDENT else ".local/faculty-github-auth-" + OWNER.lower())
@@ -530,7 +657,7 @@ if __name__ == "__main__":
         build()
     url = f"http://127.0.0.1:{args.port}/"
     server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
-    print("Faculty 资料维护：" + url, flush=True)
+    print(f"Faculty 资料维护 v{VERSION} · " + url, flush=True)
     if args.open:
         webbrowser.open(url)
     try:
