@@ -32,22 +32,22 @@ def stylesheet(data):
     s = settings(data)
     return f'''/* Generated from content/site.json; edit in the local maintenance panel. */
 body {{ font-size:{s['body']}px; line-height:{s['line_height']}; }}
-.main-nav a,.people-menu summary {{ font-size:{s['navigation']}px; }}
-h1 {{ font-size:clamp(36px,4.4vw,{s['heading']}px); }}
+.main-nav > a,.people-menu summary {{ font-size:{s['navigation']}px; }}
+#about h1 {{ font-size:clamp(36px,4.4vw,{s['heading']}px); }}
 .other-name {{ font-size:{s['subtitle']}px; }}
 .eyebrow {{ font-size:{s['eyebrow']}px; }}
 .section-description,.empty-state,.about-copy {{ font-size:{s['description']}px; }}
 .intro {{ font-size:{s['intro']}px; }}
-.people-tabs a,.people-submenu a,.back-link {{ font-size:{s['tabs']}px; }}
+.people-tabs a,.people-submenu a,.publication-kinds button {{ font-size:{s['tabs']}px; }}
 .markdown-body {{ font-size:{s['markdown']}px; line-height:{s['line_height']}; }}
 footer {{ font-size:{s['footer']}px; }}
 .brand {{ max-width:100%; }}
 .brand-logo {{ width:{s['logo']}px; max-width:100%; }}
 @media(max-width:960px) {{ .brand-logo {{ width:min({s['logo']}px,180px); }} }}
 @media(max-width:680px) {{
-  .brand-logo {{ width:min({s['logo']}px,148px); }}
-  .main-nav a,.people-menu summary {{ font-size:{max(14, s['navigation']-2)}px; }}
-  h1 {{ font-size:clamp(28px,8.5vw,{max(32, s['heading']*0.83):g}px); }}
+  .brand-logo {{ width:min({s['logo']}px,86px); }}
+  .main-nav > a,.people-menu summary {{ font-size:{max(14, s['navigation']-2)}px; }}
+  #about h1 {{ font-size:clamp(28px,8.5vw,{max(32, s['heading']*0.83):g}px); }}
   .other-name {{ font-size:{max(18,s['subtitle']-5)}px; }}
   .eyebrow {{ font-size:{max(10,s['eyebrow']-2)}px; }}
   .intro {{ font-size:{max(16,s['intro']-2)}px; }}

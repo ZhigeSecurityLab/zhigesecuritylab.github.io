@@ -17,6 +17,14 @@ ROOT = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) el
 OUT = ROOT / "_site"
 MARKDOWN = MarkdownIt("js-default")
 
+# Older portable editors can still submit the original default filenames.
+LEGACY_AVATARS = {
+    "assets/people/default-male.svg": "assets/people/default-male.webp",
+    "assets/people/default-female.svg": "assets/people/default-female.webp",
+    "assets/people/default-student.png": "assets/people/default-student.webp",
+}
+DEFAULT_AVATARS = set(LEGACY_AVATARS) | set(LEGACY_AVATARS.values())
+
 
 def validate(data):
     """Shared validation for the editor and CI builds."""
@@ -86,8 +94,7 @@ def validate(data):
                             raise ValueError("成员 GitHub 用户名无效或重复")
                         profile_owners.add(owner.lower())
                     avatar = item.get("avatar", "")
-                    defaults = {"assets/people/default-male.svg", "assets/people/default-female.svg"}
-                    if not isinstance(avatar, str) or (avatar not in defaults and not re.fullmatch(r"assets/people/[a-zA-Z0-9_-]+\.(?:jpg|png|webp)", avatar)):
+                    if not isinstance(avatar, str) or (avatar not in DEFAULT_AVATARS and not re.fullmatch(r"assets/people/[a-zA-Z0-9_-]+\.(?:jpg|png|webp)", avatar)):
                         raise ValueError("请上传成员头像")
                     if not (ROOT / avatar).is_file():
                         raise ValueError("成员头像文件不存在：" + avatar)
@@ -115,6 +122,11 @@ def labels(lang):
 
 def empty(message):
     return f'<p class="empty-state">{e(message)}</p>'
+
+
+def icon(name, prefix):
+    return (f'<svg class="icon icon-{name}" width="20" height="20" aria-hidden="true">'
+            f'<use href="{prefix}assets/icons.svg#{name}"></use></svg>')
 
 
 def news_list(data, lang):
@@ -151,7 +163,7 @@ def publication_authors(paper, lang):
     return ", ".join(result)+(' <span class="publication-author-role">'+" · ".join(badges)+"</span>" if badges else "")
 
 
-def publication_list(items, lang):
+def publication_list(items, lang, prefix=""):
     selected = [ccf.classify(dict(p)) for p in items if p.get("selected")]
     if not selected:
         return ""
@@ -170,13 +182,21 @@ def publication_list(items, lang):
             title = e(p['title'])
             if p.get('url'):
                 title = f'<a href="{link(p["url"])}">{title}</a>'
-            actions = f'<a href="{link(p["pdf_url"])}" target="_blank" rel="noopener">PDF ↗</a>' if p.get('pdf_url') else '<span class="muted">PDF '+('待补充' if zh else 'unavailable')+'</span>'
-            if p.get('bibtex'):
-                actions += f'<a download="citation.bib" href="data:application/x-bibtex;charset=utf-8,{quote(p["bibtex"],safe="")}">BibTeX ↓</a><details><summary>View BibTeX</summary><pre><code>{e(p["bibtex"])}</code></pre></details>'
-            award = f'<p class="publication-award">{e(p["award"])}</p>' if p.get('award') else ''
+            actions = []
+            if p.get("pdf_url"):
+                actions.append(f'<a href="{link(p["pdf_url"])}" target="_blank" rel="noopener">PDF {icon("external", prefix)}</a>')
+            else:
+                unavailable = "待补充" if zh else "unavailable"
+                actions.append(f'<span class="muted">PDF {unavailable}</span>')
+            if p.get("bibtex"):
+                citation = quote(p["bibtex"], safe="")
+                actions.append(f'<a download="citation.bib" href="data:application/x-bibtex;charset=utf-8,{citation}">BibTeX {icon("download", prefix)}</a>')
+                view = "查看 BibTeX" if zh else "View BibTeX"
+                actions.append(f'<details><summary>{view} {icon("down", prefix)}</summary><pre><code>{e(p["bibtex"])}</code></pre></details>')
+            award = f'<p class="publication-award">{icon("award", prefix)}{e(p["award"])}</p>' if p.get("award") else ''
             tier = 'CCF '+p['tier'] if p.get('tier') in ('A','B','C') else ('CCF 待核验' if zh else 'CCF unverified')
             hidden = ' hidden' if p.get('kind','other') != 'conference' else ''
-            result += f'<li class="publication" data-kind="{e(p.get("kind","other"))}"{hidden}><h3>{title}</h3>{award}<p>{publication_authors(p,lang)}</p><p class="muted">{e(p.get("venue",""))} <span class="publication-ccf">[{tier}]</span> · {p["year"]}</p><div class="publication-actions">{actions}</div></li>'
+            result += f'<li class="publication" data-kind="{e(p.get("kind","other"))}"{hidden}><h3>{title}</h3>{award}<p>{publication_authors(p,lang)}</p><p class="muted">{e(p.get("venue",""))} <span class="publication-ccf">[{tier}]</span> · {p["year"]}</p><div class="publication-actions">{"".join(actions)}</div></li>'
         result += '</ul></section>'
     return result+'</div></div>'
 
@@ -185,32 +205,42 @@ def members(data, lang, category):
     if not items:
         return empty("成员信息待更新。" if lang == "zh" else "Member information will be added.")
     rows = ""
+    rich = category in ("faculty", "postdocs")
     for person in items:
         name = e(person["name"])
         if person.get("url"):
             name = f'<a href="{link(person["url"])}">{name}</a>'
-        rich = category in ("faculty", "postdocs")
-        description = (f'<div class="markdown-body">{MARKDOWN.render(person.get("bio_markdown", ""))}</div>'
-                       if rich else f'<p class="person-description">{e(person.get("description", ""))}</p>')
+        description = ""
+        if rich and person.get("bio_markdown"):
+            description = f'<div class="markdown-body">{MARKDOWN.render(person["bio_markdown"])}</div>'
+        elif not rich and person.get("description"):
+            description = f'<p class="person-description">{e(person["description"])}</p>'
         orcid = person.get("orcid", "")
         identity = f'<p><a href="https://orcid.org/{e(orcid)}" target="_blank" rel="noopener">ORCID: {e(orcid)}</a></p>' if orcid else ''
-        rows += f'<li class="person"><img class="person-avatar" src="/{e(person["avatar"])}" alt="" loading="lazy"><div><h3>{name}</h3><p class="muted">{e(person["role"])}</p>{identity}{description}</div></li>'
-    return f'<ul class="plain-list people-list">{rows}</ul>'
+        avatar = LEGACY_AVATARS.get(person["avatar"], person["avatar"])
+        rows += f'<li class="person"><img class="person-avatar" src="/{e(avatar)}" alt="" loading="lazy"><div><h3>{name}</h3><p class="muted">{e(person["role"])}</p>{identity}{description}</div></li>'
+    layout = "profiles" if rich else "roster"
+    return f'<ul class="plain-list people-list {layout}">{rows}</ul>'
 
 
 def home_content(data, lang):
     t = data[lang]
     zh = lang == "zh"
     names = labels(lang)
-    institution = f' <span class="affiliation">@ {e(t["institution"])}</span>' if t["institution"] else ""
+    institution = f' <span class="affiliation"><span class="at">@</span> {e(t["institution"])}</span>' if t["institution"] else ""
     other = data['en' if zh else 'zh']
-    other_institution = f' <span class="affiliation">@ {e(other["institution"])}</span>' if other['institution'] else ""
+    other_institution = f' <span class="affiliation"><span class="at">@</span> {e(other["institution"])}</span>' if other['institution'] else ""
     result = f'''<section id="about" class="intro-section">
-      <p class="eyebrow">{e(t['eyebrow'])}</p><h1>{e(t['name'])}{institution}</h1><p class="other-name">{e(t['other_name'])}{other_institution}</p>
+      <p class="eyebrow">{e(t['eyebrow'])}</p><h1>{e(t['name'])}{institution}</h1><p class="other-name" lang="{'en' if zh else 'zh-CN'}">{e(t['other_name'])}{other_institution}</p>
       <p class="intro">{e(t['intro'])}</p><p class="about-copy">{e(t['about'])}</p>
     </section>'''
 
     return result + f'<section id="news" class="section"><h2>{names["news"]}</h2>{news_list(data, lang)}</section>'
+
+
+def page_heading(lang, title, home):
+    label = "返回首页" if lang == "zh" else "Back to home"
+    return f'<header class="page-heading"><a class="back-link" href="{home}">← {label}</a><h1>{e(title)}</h1></header>'
 
 
 def section_content(data, lang, page):
@@ -218,7 +248,7 @@ def section_content(data, lang, page):
     zh = lang == "zh"
     names = labels(lang)
     label = ("加入我们" if zh else "Recruitment") if page == "recruitment" else names[page]
-    result = f'<div class="page-heading"><a class="back-link" href="../">← {"返回首页" if zh else "Back to home"}</a><p class="eyebrow">ZHIGE SECURITY LAB</p><h1>{e(label)}</h1></div>'
+    result = page_heading(lang, label, "../")
     if page == "news":
         return result + f'<section id="news" class="section">{news_list(data, lang)}</section>'
     recruitment = t.get("recruitment", {})
@@ -240,12 +270,13 @@ def section_content(data, lang, page):
             if key not in seen:
                 seen.add(key)
                 unique.append(dict(paper, selected=True))
-        result += publication_list(unique, lang) or empty("论文信息待更新。" if zh else "Publication information will be added.")
+        result += publication_list(unique, lang, "../../" if zh else "../") or empty("论文信息待更新。" if zh else "Publication information will be added.")
     if page == "contact" and data["email"]:
         email = data["email"]
         if any(c in email for c in "\r\n?&") or "@" not in email:
             raise ValueError("Invalid contact email")
-        result += f'<section id="contact" class="section"><h2>{names["contact"]}</h2><a href="mailto:{e(email)}">{e(email)}</a></section>'
+        prefix = "../../" if zh else "../"
+        result += f'<section id="contact" class="section"><a href="mailto:{e(email)}">{icon("contact", prefix)}{e(email)}{icon("external", prefix)}</a></section>'
     return result
 
 
@@ -261,18 +292,16 @@ def people_content(data, lang, category):
         href = ("../" if category else "") + group["id"] + "/"
         current = ' aria-current="page"' if category == group["id"] else ''
         tabs += f'<a href="{href}"{current}>{e(group[lang])}</a>'
-    back_label = "返回首页" if zh else "Back to home"
-    description = "按成员类别浏览实验室。" if zh else "Explore the lab by member category."
-    result = f'''<div class="page-heading"><a class="back-link" href="{home_prefix}">← {back_label}</a>
-      <p class="eyebrow">ZHIGE SECURITY LAB</p><h1>{e(title)}</h1><p class="section-description">{description}</p></div>
-      <nav class="people-tabs" aria-label="{'成员分类' if zh else 'People categories'}">{tabs}</nav>'''
+    result = page_heading(lang, title, home_prefix)
+    tab_label = "成员分类" if zh else "People categories"
+    result += f'<nav class="people-tabs" aria-label="{tab_label}">{tabs}</nav>'
     for group in groups:
         if selected and group["id"] != category:
             continue
-        heading = ("成员" if zh else "Members") if selected else e(group[lang])
+        heading = ""
         if not selected:
-            heading = f'<a href="{group["id"]}/">{heading} <span aria-hidden="true">↗</span></a>'
-        result += f'<section class="section people-group" id="{group["id"]}"><h2>{heading}</h2>{members(data, lang, group["id"])}</section>'
+            heading = f'<h2><a href="{group["id"]}/">{e(group[lang])} <span aria-hidden="true">↗</span></a></h2>'
+        result += f'<section class="section people-group" id="{group["id"]}">{heading}{members(data, lang, group["id"])}</section>'
     return result
 
 
@@ -292,17 +321,29 @@ def render(data, lang, page="home", category=None):
     if category:
         title = next(group[lang] for group in data["people_categories"] if group["id"] == category)
     document_title = f'{title} | {t["other_name"] if page == "home" else t["name"]}'
-    menu = f'<a href="{local_home}"' + (' aria-current="page"' if page == "home" else '') + f'>{names["home"]}</a>'
-    menu += f'<a href="{local_home}news/"' + (' aria-current="page"' if page == "news" else '') + f'>{names["news"]}</a>'
-    if t.get("recruitment") and t["recruitment"].get("enabled", True):
-        menu += f'<a href="{local_home}recruitment/"' + (' aria-current="page"' if page == "recruitment" else '') + f'>{"加入我们" if zh else "Recruitment"}</a>'
-    menu += f'<a href="{local_home}publications/"' + (' aria-current="page"' if page == "publications" else '') + f'>{names["publications"]}</a>'
-    people_home = local_home + "people/"
-    submenu = f'<a href="{people_home}">{"全部成员" if zh else "All people"}</a>'
-    submenu += "".join(f'<a href="{people_home}{g["id"]}/">{e(g[lang])}</a>' for g in data["people_categories"])
-    menu += f'<details class="people-menu"><summary>{names["people"]}</summary><div class="people-submenu">{submenu}</div></details>'
-    if data["email"]:
-        menu += f'<a href="{local_home}contact/"' + (' aria-current="page"' if page == "contact" else '') + f'>{names["contact"]}</a>'
+    names["recruitment"] = "加入我们" if zh else "Recruitment"
+    menu = ""
+    for key in ("home", "news", "recruitment", "publications", "people", "contact"):
+        if key == "recruitment" and not (t.get("recruitment") and t["recruitment"].get("enabled", True)):
+            continue
+        if key == "contact" and not data["email"]:
+            continue
+        href = local_home if key == "home" else f"{local_home}{key}/"
+        label = icon(key, prefix) + names[key]
+        if key == "people":
+            groups = [(None, "全部成员" if zh else "All people")]
+            groups.extend((g["id"], g[lang]) for g in data["people_categories"])
+            submenu = ""
+            for slug, text in groups:
+                path = href + (slug + "/" if slug else "")
+                current = ' aria-current="page"' if page == key and category == slug else ''
+                submenu += f'<a href="{path}"{current}>{e(text)}</a>'
+            current = ' aria-current="true"' if page == key else ''
+            menu += (f'<details class="people-menu"><summary{current}>{label}{icon("down", prefix)}</summary>'
+                     f'<div class="people-submenu">{submenu}</div></details>')
+        else:
+            current = ' aria-current="page"' if page == key else ''
+            menu += f'<a href="{href}"{current}>{label}</a>'
     content = home_content(data, lang) if page == "home" else people_content(data, lang, category) if page == "people" else section_content(data, lang, page)
     return f'''<!doctype html>
 <html lang="{'zh-CN' if zh else 'en'}"><head>
@@ -313,15 +354,21 @@ def render(data, lang, page="home", category=None):
 <link rel="canonical" href="{e(base + '/' + canonical_path)}">
 <link rel="alternate" hreflang="en" href="{e(base + '/' + en_path)}"><link rel="alternate" hreflang="zh-CN" href="{e(base + '/' + zh_path)}">
 <link rel="alternate" hreflang="x-default" href="{e(base + '/' + en_path)}">
-<link rel="icon" type="image/jpeg" href="{prefix}assets/logo.jpg"><script src="{prefix}assets/site.js?v=publications-2"></script><link rel="stylesheet" href="{prefix}assets/style.css?v=publications-2"><link rel="stylesheet" href="{prefix}assets/appearance.css">
+<link rel="icon" type="image/jpeg" href="{prefix}assets/logo.jpg"><script src="{prefix}assets/site.js?v=campus-2"></script><link rel="stylesheet" href="{prefix}assets/style.css?v=campus-2"><link rel="stylesheet" href="{prefix}assets/appearance.css?v=campus-2">
 </head><body>
 <a class="skip-link" href="#main">{'跳转到正文' if zh else 'Skip to content'}</a>
 <div class="site-shell"><aside class="sidebar">
 <a class="brand" href="{local_home}" aria-label="Zhige Security Lab — 止戈安全实验室"><img class="brand-logo brand-logo-day" src="{prefix}assets/logo.jpg" width="210" height="210" alt="止戈安全实验室 · Zhige Security Lab @ SEU"><img class="brand-logo brand-logo-night" src="{prefix}assets/logo-night-hires.png" width="210" height="210" alt="止戈安全实验室 · Zhige Security Lab @ SEU"></a>
-<nav class="main-nav" aria-label="{'主导航' if zh else 'Main navigation'}">{menu}</nav>
-<div class="sidebar-bottom"><button type="button" class="theme-toggle" data-theme-toggle hidden><svg class="theme-icon-night" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20.5 13.1A8.7 8.7 0 0 1 10.9 3.5 8.7 8.7 0 1 0 20.5 13.1Z"/></svg><svg class="theme-icon-day" aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg><span data-theme-label>{'夜间模式' if zh else 'Night mode'}</span></button><a class="language-switch" href="{prefix}{switch_path or './'}" lang="{'en' if zh else 'zh-CN'}" hreflang="{'en' if zh else 'zh-CN'}">{'English' if zh else '中文'} <span aria-hidden="true">↗</span></a><a href="{link(data['github'])}">GitHub <span aria-hidden="true">↗</span></a></div>
+<div id="navigation">
+  <nav class="main-nav" aria-label="{'主导航' if zh else 'Main navigation'}">{menu}</nav>
+</div>
+<div class="sidebar-bottom">
+  <button type="button" class="theme-toggle" data-theme-toggle hidden>{icon("moon", prefix)}{icon("sun", prefix)}<span data-theme-label>{'夜间模式' if zh else 'Night mode'}</span></button>
+  <a class="language-switch" href="{prefix}{switch_path or './'}" lang="{'en' if zh else 'zh-CN'}" hreflang="{'en' if zh else 'zh-CN'}">{icon("globe", prefix)}{'English' if zh else '中文'}</a>
+  <button class="nav-toggle" type="button" aria-label="{'主导航' if zh else 'Main navigation'}" aria-expanded="false" aria-controls="navigation" hidden>{icon("menu", prefix)}{icon("close", prefix)}</button>
+</div>
 </aside><main id="main">{content}
-<footer><span>Zhige Security Lab <span class="footer-dot">·</span> 止戈安全实验室</span><div class="footer-meta"><span class="visit-counter" title="{'全站页面浏览次数，包含重复访问；由不蒜子提供统计' if zh else 'Total page views, including repeat visits; powered by Busuanzi'}">{'累计访问量' if zh else 'Site views'} <span id="busuanzi_value_site_pv" role="status" aria-live="polite">—</span></span><a href="{link(data['github'])}">GitHub ↗</a></div></footer>
+<footer><span>Zhige Security Lab <span class="footer-dot">·</span> 止戈安全实验室</span><div class="footer-meta"><span class="visit-counter" title="{'全站页面浏览次数，包含重复访问；由不蒜子提供统计' if zh else 'Total page views, including repeat visits; powered by Busuanzi'}">{icon("eye", prefix)}{'累计访问量' if zh else 'Site views'} <span id="busuanzi_value_site_pv" role="status" aria-live="polite">—</span></span><a href="{link(data['github'])}">GitHub {icon("external", prefix)}</a></div></footer>
 </main></div></body></html>'''
 
 

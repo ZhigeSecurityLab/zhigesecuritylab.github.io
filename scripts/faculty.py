@@ -21,7 +21,7 @@ import certifi
 
 import admin
 import publications
-from build import ROOT, OUT, MARKDOWN, build, validate
+from build import DEFAULT_AVATARS, ROOT, OUT, MARKDOWN, build, validate
 from media import store_avatar
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -43,7 +43,6 @@ LOCK = threading.Lock()
 FIELDS = ("name", "role", "url", "bio_markdown", "description")
 DRAFT_AVATAR = "assets/people/draft-preview.jpg"
 DRAFT_NAMES = {"en": "Faculty preview", "zh": "教师资料预览"}
-DEFAULT_AVATARS = {"assets/people/default-male.svg", "assets/people/default-female.svg"}
 SSL_CONTEXT = ssl.create_default_context(cafile=certifi.where())
 
 

@@ -29,7 +29,7 @@
       button.querySelector('[data-theme-label]').textContent = zh ? (dark ? '日间模式' : '夜间模式') : (dark ? 'Day mode' : 'Night mode');
     }
     var meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.content = dark ? '#161f1c' : '#f7f8f6';
+    if (meta) meta.content = dark ? '#001c42' : '#ffffff';
   }
   applyTheme(preference || timeTheme());
   // Follow the visitor's local clock until they choose a mode themselves.
@@ -87,6 +87,49 @@
       try { sessionStorage.setItem('zhige-theme', preference); } catch (_) {}
       applyTheme(preference);
     });
+    var toggle = document.querySelector('.nav-toggle');
+    var sidebar = document.querySelector('.sidebar');
+    var people = sidebar.querySelector('.people-menu');
+    var navigation = document.getElementById('navigation');
+    function setMenu(open) {
+      toggle.setAttribute('aria-expanded', String(open));
+      sidebar.classList.toggle('menu-open', open);
+      if (!open) people.open = false;
+    }
+    toggle.hidden = false;
+    toggle.addEventListener('click', function () {
+      var opening = toggle.getAttribute('aria-expanded') !== 'true';
+      setMenu(opening);
+      if (opening) navigation.querySelector('a').focus();
+    });
+    document.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape') return;
+      if (people.open) {
+        people.open = false;
+        people.querySelector('summary').focus();
+      } else if (sidebar.classList.contains('menu-open')) {
+        setMenu(false);
+        toggle.focus();
+      }
+    });
+    document.addEventListener('click', function (event) {
+      if (!sidebar.contains(event.target)) setMenu(false);
+    });
+    window.matchMedia('(max-width: 840px)').addEventListener('change', function () {
+      setMenu(false);
+    });
+    var tabs = document.querySelector('.people-tabs');
+    if (tabs) {
+      var categories = document.createElement('select');
+      categories.setAttribute('aria-label', tabs.getAttribute('aria-label'));
+      tabs.querySelectorAll('a').forEach(function (link) {
+        categories.add(new Option(link.textContent, link.href, false, link.hasAttribute('aria-current')));
+      });
+      categories.addEventListener('change', function () {
+        window.location.assign(categories.value);
+      });
+      tabs.appendChild(categories);
+    }
     loadCounter();
   });
 }());
