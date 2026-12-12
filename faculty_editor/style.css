@@ -3,3 +3,5 @@
 .avatar button{display:flex;flex-direction:column;align-items:center;gap:5px}.avatar button img{width:76px;height:76px;border:0}.avatar button.active{outline:2px solid #CA9429}
 
 .paper-card{border:1px solid #d9d6ce;border-radius:8px;padding:16px;margin:12px 0}.paper-card summary{cursor:pointer;line-height:1.7}.paper-card summary input{width:auto;margin-right:8px}.paper-card .columns{margin-top:20px}.paper-card textarea{width:100%;font-family:monospace}select{font:inherit;padding:10px;border:1px solid #ccc;background:#fff;border-radius:6px}#papers{margin-top:24px}
+#orcid { font-variant-numeric: tabular-nums; letter-spacing: .06em; }
+#orcid::placeholder { color: #8593a2; opacity: 1; }

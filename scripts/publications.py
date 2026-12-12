@@ -15,6 +15,9 @@ KINDS = ('conference', 'journal', 'other')
 
 def orcid_id(value):
     value = str(value).strip().removeprefix('https://orcid.org/').rstrip('/').upper()
+    compact = re.sub(r'[\s‐‑–—-]', '', value)
+    if re.fullmatch(r'\d{15}[\dX]', compact):
+        value = '-'.join(compact[i:i + 4] for i in range(0, 16, 4))
     if not re.fullmatch(r'\d{4}-\d{4}-\d{4}-\d{3}[\dX]', value):
         raise ValueError('ORCID 格式无效')
     total = 0

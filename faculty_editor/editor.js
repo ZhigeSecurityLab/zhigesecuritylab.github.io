@@ -70,7 +70,25 @@ function resetOrcid(){
   $('orcid-status').textContent='';
 }
 window.addEventListener('pageshow', event=>{if(event.persisted)resetOrcid();});
-$('orcid').addEventListener('input',()=>{$('orcid-status').textContent='';modified('profile');});
+function formatOrcid(input, deleting) {
+  const digits = text => text.trim().replace(/^https?:\/\/(?:www\.)?orcid\.org\//i, '')
+    .replace(/\/$/, '').replace(/[\s‐‑–—-]/g, '').toUpperCase();
+  const raw = digits(input.value);
+  // Keep invalid input visible for validation rather than silently truncating an identifier.
+  if (!/^(?:\d{0,16}|\d{15}X)$/.test(raw)) return;
+  const before = digits(input.value.slice(0, input.selectionStart)).length;
+  const groups = raw.match(/.{1,4}/g) || [];
+  const separator = !deleting && [4, 8, 12].includes(raw.length) ? '-' : '';
+  input.value = groups.join('-') + separator;
+  const caret = Math.min(input.value.length, before + Math.min(3, Math.floor(before / 4)));
+  input.setSelectionRange(caret, caret);
+}
+$('orcid').addEventListener('input',event=>{
+  if (!event.isComposing) formatOrcid(event.target, event.inputType?.startsWith('delete'));
+  $('orcid-status').textContent='';
+  modified('profile');
+});
+$('orcid').addEventListener('compositionend',event=>formatOrcid(event.target,false));
 $('paper-search').addEventListener('input',renderPapers);
 $('orcid-sync').addEventListener('click',async()=>{
   const button=$('orcid-sync');button.disabled=true;$('orcid-status').textContent='正在读取 ORCID 公开成果与详情，可能需要一分钟…';
