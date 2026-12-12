@@ -50,14 +50,14 @@
 
     // Historical baseline of 1,800 PV supplied by the lab owner on 2026-12-12.
     // Vercount started at zero. Keep its new views in addition to this baseline.
-    var historicalMinimum = 1800;
+    var historicalBaseline = 1800;
     var cacheKey = 'zhige-vercount-site-pv';
     var cached = 0;
     try { cached = Number(localStorage.getItem(cacheKey)); } catch (_) {}
     if (!Number.isSafeInteger(cached) || cached < 0) cached = 0;
     var title = group.title;
     function display(views, status) {
-      counter.textContent = (historicalMinimum + views).toLocaleString(root.lang) + '+';
+      counter.textContent = (historicalBaseline + views).toLocaleString(root.lang);
       group.dataset.status = status;
       group.title = (status === 'ready' ? '' : (zh ? '最近可核实的记录。' : 'Last verified count. ')) + title;
     }

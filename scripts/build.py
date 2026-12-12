@@ -391,7 +391,7 @@ def render(data, lang, page="home", category=None):
 <link rel="canonical" href="{e(base + '/' + canonical_path)}">
 <link rel="alternate" hreflang="en" href="{e(base + '/' + en_path)}"><link rel="alternate" hreflang="zh-CN" href="{e(base + '/' + zh_path)}">
 <link rel="alternate" hreflang="x-default" href="{e(base + '/' + en_path)}">
-<link rel="icon" type="image/jpeg" href="{prefix}assets/logo.jpg"><script src="{prefix}assets/site.js?v=views-2"></script><link rel="stylesheet" href="{prefix}assets/style.css?v=campus-4"><link rel="stylesheet" href="{prefix}assets/appearance.css?v=campus-2">
+<link rel="icon" type="image/jpeg" href="{prefix}assets/logo.jpg"><script src="{prefix}assets/site.js?v=views-3"></script><link rel="stylesheet" href="{prefix}assets/style.css?v=campus-4"><link rel="stylesheet" href="{prefix}assets/appearance.css?v=campus-2">
 </head><body>
 <a class="skip-link" href="#main">{'跳转到正文' if zh else 'Skip to content'}</a>
 <div class="site-shell"><aside class="sidebar">
@@ -405,7 +405,7 @@ def render(data, lang, page="home", category=None):
   <button class="nav-toggle" type="button" aria-label="{'主导航' if zh else 'Main navigation'}" aria-expanded="false" aria-controls="navigation" hidden>{icon("menu", prefix)}{icon("close", prefix)}</button>
 </div>
 </aside><main id="main">{content}
-<footer><span>Zhige Security Lab <span class="footer-dot">·</span> 止戈安全实验室</span><div class="footer-meta"><span class="visit-counter" title="{'全站浏览量下限，含重复访问。部分旧记录缺失，新增访问由 Vercount 统计。' if zh else 'Minimum total page views, including repeat visits. Some earlier records are missing. New views counted by Vercount.'}">{icon("eye", prefix)}{'累计访问量' if zh else 'Site views'} <span id="site-views" role="status" aria-live="polite">—</span></span><a href="{link(data['github'])}">GitHub {icon("external", prefix)}</a></div></footer>
+<footer><span>Zhige Security Lab <span class="footer-dot">·</span> 止戈安全实验室</span><div class="footer-meta"><span class="visit-counter" title="{'全站浏览量，含重复访问。历史基数为 1800 次，新增访问由 Vercount 统计。' if zh else 'Total page views, including repeat visits. Historical baseline of 1,800, plus new views counted by Vercount.'}">{icon("eye", prefix)}{'累计访问量' if zh else 'Site views'} <span id="site-views" role="status" aria-live="polite">—</span></span><a href="{link(data['github'])}">GitHub {icon("external", prefix)}</a></div></footer>
 </main></div></body></html>'''
 
 
