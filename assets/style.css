@@ -279,12 +279,13 @@ h1:lang(zh-CN) .affiliation { letter-spacing: .025em; }
   height: clamp(92px, 8vw, 120px);
   object-fit: contain;
   object-position: right center;
-  /* Lift the off-white paper to pure white before blending in either theme. */
-  filter: contrast(1.07);
+  /* Let the page show through the paper and taper dense foliage at the edges. */
+  filter: url("#campus-ink");
+  mask-image: radial-gradient(ellipse 60% 74%, #000 56%, transparent 100%);
   mix-blend-mode: multiply;
 }
 [data-theme="dark"] .campus-sketch {
-  filter: contrast(1.07) invert(1) hue-rotate(180deg);
+  filter: url("#campus-ink") invert(1) hue-rotate(180deg);
   mix-blend-mode: screen;
   opacity: .87;
 }

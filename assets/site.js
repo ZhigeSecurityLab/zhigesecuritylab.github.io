@@ -37,46 +37,54 @@
     if (!preference) applyTheme(timeTheme());
   }, 60000);
 
-  function loadCounter() {
-    var counter = document.getElementById('busuanzi_value_site_pv');
-    if (!counter) return;
-    var group = counter.closest('.visit-counter');
-    var originalTitle = group.title;
+  async function loadCounter() {
+    var counter = document.getElementById('site-views');
     var canonical = document.querySelector('link[rel="canonical"]');
-    // Only the canonical production host counts; previews never pollute totals.
-    if (!canonical || location.protocol !== 'https:' || location.hostname !== new URL(canonical.href).hostname) {
-      group.title = root.lang === 'zh-CN' ? '访问量仅在正式网站统计' : 'Views are counted on the published website';
+    if (!counter || !canonical) return;
+    var group = counter.closest('.visit-counter');
+    var zh = root.lang === 'zh-CN';
+    if (location.protocol !== 'https:' || location.origin !== new URL(canonical.href).origin) {
+      group.title = zh ? '访问量仅在正式网站统计' : 'Views are counted on the published website';
       return;
     }
-    counter.textContent = '…';
-    var finished = false;
-    var timeout;
-    var observer = new MutationObserver(function () {
-      if (finished) return;
-      var value = counter.textContent.trim();
-      if (/^\d+$/.test(value)) {
-        finished = true;
-        observer.disconnect();
-        clearTimeout(timeout);
-        counter.textContent = Number(value).toLocaleString(root.lang);
-        group.dataset.status = 'ready';
-        group.title = originalTitle;
-      }
-    });
-    function unavailable() {
-      if (finished) return;
-      clearTimeout(timeout);
-      counter.textContent = '—';
-      group.dataset.status = 'unavailable';
-      group.title = root.lang === 'zh-CN' ? '统计服务暂时无法连接，请稍后重试' : 'The counter is temporarily unavailable';
+
+    // The last verified pre-migration screenshot (2026-11-05) recorded 84 PV.
+    // Vercount started at zero. The gap makes the combined figure a lower bound.
+    var historicalMinimum = 84;
+    var cacheKey = 'zhige-vercount-site-pv';
+    var cached = 0;
+    try { cached = Number(localStorage.getItem(cacheKey)); } catch (_) {}
+    if (!Number.isSafeInteger(cached) || cached < 0) cached = 0;
+    var title = group.title;
+    function display(views, status) {
+      counter.textContent = (historicalMinimum + views).toLocaleString(root.lang) + '+';
+      group.dataset.status = status;
+      group.title = (status === 'ready' ? '' : (zh ? '最近可核实的记录。' : 'Last verified count. ')) + title;
     }
-    observer.observe(counter, {childList:true, subtree:true, characterData:true});
-    timeout = setTimeout(unavailable, 12000);
-    var script = document.createElement('script');
-    script.src = 'https://busuanzi.ibruce.info/busuanzi/2.3/busuanzi.pure.mini.js';
-    script.async = true;
-    script.onerror = unavailable;
-    document.head.appendChild(script);
+    display(cached, 'cached');
+
+    // Record one view per page load. Never retry a write after a timeout.
+    var controller = new AbortController();
+    var timer = setTimeout(function () { controller.abort(); }, 5500);
+    try {
+      var response = await fetch('https://events.vercount.one/api/v2/log', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({url: canonical.href, isNewUv: !cached}),
+        signal: controller.signal, credentials: 'omit', referrerPolicy: 'origin'
+      });
+      if (!response.ok) throw new Error('Counter unavailable');
+      var result = await response.json();
+      var count = result.data && result.data.site_pv;
+      if (result.status !== 'success' || !Number.isSafeInteger(count) || count < 1 || count < cached) {
+        throw new Error('Invalid count');
+      }
+      display(count, 'ready');
+      try { localStorage.setItem(cacheKey, String(count)); } catch (_) {}
+    } catch (_) {
+      display(cached, 'unavailable');
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   document.addEventListener('DOMContentLoaded', function () {
@@ -180,6 +188,7 @@
    update();
   }
   buttons.forEach(function(b){b.addEventListener('click',function(){changeKind(b.dataset.paperKind);});});
-  year.addEventListener('change',update);changeKind(kind);
+  year.addEventListener('change',update);
+  changeKind(location.hash === '#journal' ? 'journal' : kind);
  });
 }());

@@ -198,9 +198,9 @@ def publication_list(items, lang, prefix=""):
                 view = "查看 BibTeX" if zh else "View BibTeX"
                 actions.append(f'<details><summary>{view} {icon("down", prefix)}</summary><pre><code>{e(p["bibtex"])}</code></pre></details>')
             award = f'<p class="publication-award">{icon("award", prefix)}{e(p["award"])}</p>' if p.get("award") else ''
-            tier = 'CCF '+p['tier'] if p.get('tier') in ('A','B','C') else ('CCF 待核验' if zh else 'CCF unverified')
+            tier = f' <span class="publication-ccf">[CCF {p["tier"]}]</span>' if p.get('tier') in ('A','B','C') else ''
             hidden = ' hidden' if p.get('kind','other') != 'conference' else ''
-            result += f'<li class="publication" data-kind="{e(p.get("kind","other"))}"{hidden}><h3>{title}</h3>{award}<p>{publication_authors(p,lang)}</p><p class="muted">{e(p.get("venue",""))} <span class="publication-ccf">[{tier}]</span> · {p["year"]}</p><div class="publication-actions">{"".join(actions)}</div></li>'
+            result += f'<li class="publication" data-kind="{e(p.get("kind","other"))}"{hidden}><h3>{title}</h3>{award}<p>{publication_authors(p,lang)}</p><p class="muted">{e(p.get("venue",""))}{tier} · {p["year"]}</p><div class="publication-actions">{"".join(actions)}</div></li>'
         result += '</ul></section>'
     return result+'</div></div>'
 
@@ -260,7 +260,22 @@ def page_heading(lang, title, home, section):
     label = "返回首页" if lang == "zh" else "Back to home"
     prefix = home + ("../" if lang == "zh" else "")
     sketch = CAMPUS_SKETCHES.get(section, CAMPUS_SKETCHES["people"])
-    return (f'<header class="page-heading"><a class="back-link" href="{home}">← {label}</a>'
+    # Separate warm ink from navy and turn the paper into transparency.
+    ink = '''<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+      <defs><filter id="campus-ink" color-interpolation-filters="sRGB">
+        <feColorMatrix type="matrix" values="
+          2.6 0 -2.6 0 0
+          0 0 0 0 0
+          0 0 0 0 0
+          -0.19 -0.38 -0.69 1.20 0"/>
+        <feColorMatrix type="matrix" values="
+          .80 0 0 0 0
+          .44 0 0 0 .14
+          -.13 0 0 0 .286
+          0 0 0 1 0"/>
+      </filter></defs>
+    </svg>'''
+    return (f'<header class="page-heading">{ink}<a class="back-link" href="{home}">← {label}</a>'
             f'<h1>{e(title)}</h1><img class="campus-sketch" alt="" '
             f'src="{prefix}assets/campus/{sketch}.webp"></header>')
 
@@ -376,7 +391,7 @@ def render(data, lang, page="home", category=None):
 <link rel="canonical" href="{e(base + '/' + canonical_path)}">
 <link rel="alternate" hreflang="en" href="{e(base + '/' + en_path)}"><link rel="alternate" hreflang="zh-CN" href="{e(base + '/' + zh_path)}">
 <link rel="alternate" hreflang="x-default" href="{e(base + '/' + en_path)}">
-<link rel="icon" type="image/jpeg" href="{prefix}assets/logo.jpg"><script src="{prefix}assets/site.js?v=campus-2"></script><link rel="stylesheet" href="{prefix}assets/style.css?v=campus-3"><link rel="stylesheet" href="{prefix}assets/appearance.css?v=campus-2">
+<link rel="icon" type="image/jpeg" href="{prefix}assets/logo.jpg"><script src="{prefix}assets/site.js?v=views-1"></script><link rel="stylesheet" href="{prefix}assets/style.css?v=campus-4"><link rel="stylesheet" href="{prefix}assets/appearance.css?v=campus-2">
 </head><body>
 <a class="skip-link" href="#main">{'跳转到正文' if zh else 'Skip to content'}</a>
 <div class="site-shell"><aside class="sidebar">
@@ -390,7 +405,7 @@ def render(data, lang, page="home", category=None):
   <button class="nav-toggle" type="button" aria-label="{'主导航' if zh else 'Main navigation'}" aria-expanded="false" aria-controls="navigation" hidden>{icon("menu", prefix)}{icon("close", prefix)}</button>
 </div>
 </aside><main id="main">{content}
-<footer><span>Zhige Security Lab <span class="footer-dot">·</span> 止戈安全实验室</span><div class="footer-meta"><span class="visit-counter" title="{'全站页面浏览次数，包含重复访问；由不蒜子提供统计' if zh else 'Total page views, including repeat visits; powered by Busuanzi'}">{icon("eye", prefix)}{'累计访问量' if zh else 'Site views'} <span id="busuanzi_value_site_pv" role="status" aria-live="polite">—</span></span><a href="{link(data['github'])}">GitHub {icon("external", prefix)}</a></div></footer>
+<footer><span>Zhige Security Lab <span class="footer-dot">·</span> 止戈安全实验室</span><div class="footer-meta"><span class="visit-counter" title="{'全站浏览量下限，含重复访问。部分旧记录缺失，新增访问由 Vercount 统计。' if zh else 'Minimum total page views, including repeat visits. Some earlier records are missing. New views counted by Vercount.'}">{icon("eye", prefix)}{'累计访问量' if zh else 'Site views'} <span id="site-views" role="status" aria-live="polite">—</span></span><a href="{link(data['github'])}">GitHub {icon("external", prefix)}</a></div></footer>
 </main></div></body></html>'''
 
 
