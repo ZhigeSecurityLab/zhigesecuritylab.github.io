@@ -48,9 +48,9 @@
       return;
     }
 
-    // The last verified pre-migration screenshot (2026-11-05) recorded 84 PV.
-    // Vercount started at zero. The gap makes the combined figure a lower bound.
-    var historicalMinimum = 84;
+    // Historical baseline of 1,800 PV supplied by the lab owner on 2026-12-12.
+    // Vercount started at zero. Keep its new views in addition to this baseline.
+    var historicalMinimum = 1800;
     var cacheKey = 'zhige-vercount-site-pv';
     var cached = 0;
     try { cached = Number(localStorage.getItem(cacheKey)); } catch (_) {}
