@@ -242,9 +242,27 @@ def home_content(data, lang):
     return result + f'<section id="news" class="section"><h2>{names["news"]}</h2>{news_list(data, lang)}</section>'
 
 
-def page_heading(lang, title, home):
+CAMPUS_SKETCHES = {
+    "news": "jiulonghu-arena",
+    "recruitment": "sipailou-gate",
+    "publications": "li-wenzheng-library",
+    "contact": "jiuqu-bridge",
+    "people": "zhishan-pavilion",
+    "faculty": "meian",
+    "postdocs": "zhongdayuan",
+    "phd": "jiao-tingbiao-hall",
+    "masters": "meiyuan",
+    "alumni": "sipailou-plane-trees",
+}
+
+
+def page_heading(lang, title, home, section):
     label = "返回首页" if lang == "zh" else "Back to home"
-    return f'<header class="page-heading"><a class="back-link" href="{home}">← {label}</a><h1>{e(title)}</h1></header>'
+    prefix = home + ("../" if lang == "zh" else "")
+    sketch = CAMPUS_SKETCHES.get(section, CAMPUS_SKETCHES["people"])
+    return (f'<header class="page-heading"><a class="back-link" href="{home}">← {label}</a>'
+            f'<h1>{e(title)}</h1><img class="campus-sketch" alt="" '
+            f'src="{prefix}assets/campus/{sketch}.webp"></header>')
 
 
 def section_content(data, lang, page):
@@ -252,7 +270,7 @@ def section_content(data, lang, page):
     zh = lang == "zh"
     names = labels(lang)
     label = ("加入我们" if zh else "Recruitment") if page == "recruitment" else names[page]
-    result = page_heading(lang, label, "../")
+    result = page_heading(lang, label, "../", page)
     if page == "news":
         return result + f'<section id="news" class="section">{news_list(data, lang)}</section>'
     recruitment = t.get("recruitment", {})
@@ -296,7 +314,7 @@ def people_content(data, lang, category):
         href = ("../" if category else "") + group["id"] + "/"
         current = ' aria-current="page"' if category == group["id"] else ''
         tabs += f'<a href="{href}"{current}>{e(group[lang])}</a>'
-    result = page_heading(lang, title, home_prefix)
+    result = page_heading(lang, title, home_prefix, category or "people")
     tab_label = "成员分类" if zh else "People categories"
     result += f'<nav class="people-tabs" aria-label="{tab_label}">{tabs}</nav>'
     for group in groups:
@@ -358,7 +376,7 @@ def render(data, lang, page="home", category=None):
 <link rel="canonical" href="{e(base + '/' + canonical_path)}">
 <link rel="alternate" hreflang="en" href="{e(base + '/' + en_path)}"><link rel="alternate" hreflang="zh-CN" href="{e(base + '/' + zh_path)}">
 <link rel="alternate" hreflang="x-default" href="{e(base + '/' + en_path)}">
-<link rel="icon" type="image/jpeg" href="{prefix}assets/logo.jpg"><script src="{prefix}assets/site.js?v=campus-2"></script><link rel="stylesheet" href="{prefix}assets/style.css?v=campus-2"><link rel="stylesheet" href="{prefix}assets/appearance.css?v=campus-2">
+<link rel="icon" type="image/jpeg" href="{prefix}assets/logo.jpg"><script src="{prefix}assets/site.js?v=campus-2"></script><link rel="stylesheet" href="{prefix}assets/style.css?v=campus-3"><link rel="stylesheet" href="{prefix}assets/appearance.css?v=campus-2">
 </head><body>
 <a class="skip-link" href="#main">{'跳转到正文' if zh else 'Skip to content'}</a>
 <div class="site-shell"><aside class="sidebar">

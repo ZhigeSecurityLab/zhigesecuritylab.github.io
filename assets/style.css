@@ -265,8 +265,29 @@ h1:lang(zh-CN) .affiliation { letter-spacing: .025em; }
 }
 #about + #news { padding-top: 0; border: 0; }
 #about + #news .empty-state { margin-top: 15px; }
-.page-heading { padding-bottom: 30px; }
-.page-heading h1 { font-size: clamp(36px, 4vw, 54px); }
+.page-heading {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) minmax(26%, 1fr);
+  column-gap: 24px;
+  padding-bottom: 30px;
+}
+.page-heading h1 { grid-column: 1; font-size: clamp(36px, 4vw, 54px); text-wrap: balance; }
+.campus-sketch {
+  grid-area: 1 / 2 / 3;
+  place-self: center end;
+  width: min(100%, clamp(220px, 25vw, 380px));
+  height: clamp(92px, 8vw, 120px);
+  object-fit: contain;
+  object-position: right center;
+  /* Lift the off-white paper to pure white before blending in either theme. */
+  filter: contrast(1.07);
+  mix-blend-mode: multiply;
+}
+[data-theme="dark"] .campus-sketch {
+  filter: contrast(1.07) invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
+  opacity: .87;
+}
 .back-link { display: block; width: fit-content; font: 500 16px/1.5 var(--sans); color: var(--muted); margin-bottom: 24px; }
 .back-link:hover { color: var(--gold-ink); }
 .news-row {
@@ -483,6 +504,13 @@ pre { overflow: auto; padding: 18px; background: var(--code-bg); border-radius: 
   .publication-year-label { margin-block: 10px; }
   .publication-toolbar { gap: 12px; }
 }
+/* Move the sketch next to the back link when the title needs the full row. */
+@media (max-width: 680px), (min-width: 841px) and (max-width: 1040px) {
+  .page-heading { gap: 12px 16px; }
+  .back-link { align-self: center; margin: 0; }
+  .campus-sketch { grid-row: 1; width: min(100%, 210px); height: clamp(46px, 15vw, 68px); }
+  .page-heading h1 { grid-column: 1 / -1; }
+}
 @media (max-width: 680px) {
   .site-shell { --gutter: clamp(18px, 5.6vw, 30px); }
   body::before { width: 420px; right: -185px; bottom: -85px; opacity: .028; }
@@ -504,7 +532,7 @@ pre { overflow: auto; padding: 18px; background: var(--code-bg); border-radius: 
   .intro-section::after { margin: 22px 0 26px; }
   .section { padding-block: 24px 32px; }
   .news-row { grid-template-columns: minmax(0, 1fr); gap: 5px; }
-  .back-link { margin-bottom: 16px; font-size: 15px; }
+  .back-link { font-size: 15px; }
   .page-heading { padding-bottom: 20px; }
   .page-heading h1 { font-size: clamp(30px, 8.5vw, 42px); }
   .people-tabs:has(select) { border: 0; }
@@ -543,7 +571,8 @@ pre { overflow: auto; padding: 18px; background: var(--code-bg); border-radius: 
   .icon-down { transition: transform .16s ease; }
 }
 @media print {
-  .sidebar, .back-link, .people-tabs, .publication-toolbar, body::before { display: none; }
+  .sidebar, .back-link, .campus-sketch, .people-tabs, .publication-toolbar, body::before { display: none; }
+  .page-heading { display: block; }
   .site-shell { display: block; padding: 0; }
   main { padding-top: 0; }
   .publication, .roster .person { break-inside: avoid; }

@@ -16,6 +16,19 @@ seu-auditorium.webp is an AI-generated campus illustration. The architectural
 reference is Southeast University's photograph of the Great Auditorium
 https://mps.seu.edu.cn/2024/0809/c54993a499455/page.htm
 
+The small illustrations in assets/campus are AI-generated interpretations
+of Southeast University landmarks. The university's campus gallery identifies
+the buildings, gardens and bridge across the Jiulonghu and Sipailou campuses.
+https://smse.seu.edu.cn/xyfg/list.htm
+
+Additional architectural references include Li Wenzheng Library, the
+Jiulonghu arena, Zhongdayuan, Mei'an and the Sipailou campus gate.
+https://ria.seu.edu.cn/2019/0909/c25317a285409/page.htm
+https://tyx.seu.edu.cn/2018/1225/c22928a255999/page.htm
+https://arch.seu.edu.cn/2022/0610/c9122a411417/page.htm
+https://tzb.seu.edu.cn/mgjzq/list.htm
+https://jiangsu.eol.cn/jsgd/202506/t20250615_2674718.shtml
+
 The Latin DM Sans variable font is distributed by Fontsource under the
 SIL Open Font License (dm-sans-LICENSE.txt).
 https://fontsource.org/fonts/dm-sans
