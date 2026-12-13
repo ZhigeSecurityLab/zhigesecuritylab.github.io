@@ -267,7 +267,7 @@ def page_heading(lang, title, home, section):
           2.6 0 -2.6 0 0
           0 0 0 0 0
           0 0 0 0 0
-          -0.19 -0.38 -0.69 1.20 0"/>
+          -0.24 -0.40 -0.62 1.24 0"/>
         <feColorMatrix type="matrix" values="
           .80 0 0 0 0
           .44 0 0 0 .14
@@ -277,7 +277,7 @@ def page_heading(lang, title, home, section):
     </svg>'''
     return (f'<header class="page-heading">{ink}<a class="back-link" href="{home}">← {label}</a>'
             f'<h1>{e(title)}</h1><img class="campus-sketch" alt="" '
-            f'src="{prefix}assets/campus/{sketch}.webp"></header>')
+            f'src="{prefix}assets/campus/{sketch}.webp?v=hd1"></header>')
 
 
 def section_content(data, lang, page):
@@ -391,7 +391,7 @@ def render(data, lang, page="home", category=None):
 <link rel="canonical" href="{e(base + '/' + canonical_path)}">
 <link rel="alternate" hreflang="en" href="{e(base + '/' + en_path)}"><link rel="alternate" hreflang="zh-CN" href="{e(base + '/' + zh_path)}">
 <link rel="alternate" hreflang="x-default" href="{e(base + '/' + en_path)}">
-<link rel="icon" type="image/jpeg" href="{prefix}assets/logo.jpg"><script src="{prefix}assets/site.js?v=views-3"></script><link rel="stylesheet" href="{prefix}assets/style.css?v=campus-4"><link rel="stylesheet" href="{prefix}assets/appearance.css?v=campus-2">
+<link rel="icon" type="image/jpeg" href="{prefix}assets/logo.jpg"><script src="{prefix}assets/site.js?v=views-3"></script><link rel="stylesheet" href="{prefix}assets/style.css?v=campus-5"><link rel="stylesheet" href="{prefix}assets/appearance.css?v=campus-2">
 </head><body>
 <a class="skip-link" href="#main">{'跳转到正文' if zh else 'Skip to content'}</a>
 <div class="site-shell"><aside class="sidebar">

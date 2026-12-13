@@ -240,8 +240,31 @@ h1:lang(zh-CN) .affiliation { letter-spacing: .025em; }
   display: block;
   aspect-ratio: 4.25;
   margin: clamp(24px, 3vh, 42px) 0 30px;
-  background: url("seu-auditorium.webp") center 57% / 100% auto no-repeat;
+  background: url("seu-auditorium.webp?v=hd1") center 57% / 100% auto no-repeat;
+  background-image: image-set(
+    url("seu-auditorium-1600.webp") 1x,
+    url("seu-auditorium-2352.webp") 2x,
+    url("seu-auditorium.webp?v=hd1") 3x
+  );
   mix-blend-mode: multiply;
+}
+@media (max-width: 840px) {
+  .intro-section::after {
+    background-image: image-set(
+      url("seu-auditorium-1248.webp") 1x,
+      url("seu-auditorium-1600.webp") 2x,
+      url("seu-auditorium-2352.webp") 3x
+    );
+  }
+}
+@media (max-width: 540px) {
+  .intro-section::after {
+    background-image: image-set(
+      url("seu-auditorium-760.webp") 1x,
+      url("seu-auditorium-1248.webp") 2x,
+      url("seu-auditorium-1600.webp") 3x
+    );
+  }
 }
 [data-theme="dark"] .intro-section::after {
   filter: invert(1) hue-rotate(180deg);
