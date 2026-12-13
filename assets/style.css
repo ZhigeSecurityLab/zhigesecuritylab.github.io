@@ -58,7 +58,7 @@ body::before {
   right: -8vw;
   bottom: -14%;
   pointer-events: none;
-  background: url("seu-watermark.png") center/contain no-repeat;
+  background: url("optimized/seu-watermark.webp") center/contain no-repeat;
   filter: var(--seal-filter);
   mix-blend-mode: var(--seal-blend);
   opacity: .035;
@@ -123,10 +123,23 @@ details[open] > summary .icon-down { transform: rotate(180deg); }
 }
 .sidebar a, .back-link, footer a { text-decoration: none; }
 .brand { display: block; align-self: center; flex: none; margin-bottom: clamp(20px, 4vh, 48px); }
-.brand-logo { display: block; height: auto; object-fit: contain; }
-.brand-logo-night, .icon-sun,
-[data-theme="dark"] :is(.brand-logo-day, .icon-moon) { display: none; }
-[data-theme="dark"] :is(.brand-logo-night, .icon-sun) { display: block; }
+/* CSS requests only the active theme, including a manual override. */
+.brand-logo {
+  --small: url("optimized/logo-288.webp");
+  --medium: url("optimized/logo-480.webp");
+  --large: url("optimized/logo-720.webp");
+  display: block;
+  aspect-ratio: 1;
+  background: var(--medium) center / contain no-repeat;
+  background-image: image-set(var(--small) 1x, var(--medium) 2x, var(--large) 3x);
+}
+[data-theme="dark"] .brand-logo {
+  --small: url("optimized/logo-night-hires-288.webp");
+  --medium: url("optimized/logo-night-hires-480.webp");
+  --large: url("optimized/logo-night-hires-720.webp");
+}
+.icon-sun, [data-theme="dark"] .icon-moon { display: none; }
+[data-theme="dark"] .icon-sun { display: block; }
 .main-nav { display: grid; gap: 6px; }
 .main-nav > a, .people-menu summary {
   display: flex;
@@ -235,38 +248,22 @@ h1:lang(zh-CN) .affiliation { letter-spacing: .025em; }
 .intro { margin-top: clamp(26px, 4.2vh, 46px); line-height: 1.55; font-weight: 500; letter-spacing: -.012em; }
 .about-copy { margin-top: 12px; line-height: 1.72; color: var(--muted); }
 .intro:lang(zh-CN), .about-copy:lang(zh-CN) { letter-spacing: .025em; }
-.intro-section::after {
-  content: "";
+.intro-art {
   display: block;
+  position: relative;
+  overflow: hidden;
   aspect-ratio: 4.25;
   margin: clamp(24px, 3vh, 42px) 0 30px;
-  background: url("seu-auditorium.webp?v=hd1") center 57% / 100% auto no-repeat;
-  background-image: image-set(
-    url("seu-auditorium-1600.webp") 1x,
-    url("seu-auditorium-2352.webp") 2x,
-    url("seu-auditorium.webp?v=hd1") 3x
-  );
   mix-blend-mode: multiply;
 }
-@media (max-width: 840px) {
-  .intro-section::after {
-    background-image: image-set(
-      url("seu-auditorium-1248.webp") 1x,
-      url("seu-auditorium-1600.webp") 2x,
-      url("seu-auditorium-2352.webp") 3x
-    );
-  }
+.intro-art img {
+  display: block;
+  width: 100%;
+  position: absolute;
+  top: 57%;
+  transform: translateY(-57%);
 }
-@media (max-width: 540px) {
-  .intro-section::after {
-    background-image: image-set(
-      url("seu-auditorium-760.webp") 1x,
-      url("seu-auditorium-1248.webp") 2x,
-      url("seu-auditorium-1600.webp") 3x
-    );
-  }
-}
-[data-theme="dark"] .intro-section::after {
+[data-theme="dark"] .intro-art {
   filter: invert(1) hue-rotate(180deg);
   mix-blend-mode: screen;
   opacity: .87;
@@ -514,7 +511,7 @@ pre { overflow: auto; padding: 18px; background: var(--code-bg); border-radius: 
     background: var(--bg);
   }
   .brand { width: fit-content; margin: 0; }
-  .brand .brand-logo { max-width: 90px; }
+  .brand .brand-logo { max-width: 90px; background-image: var(--small); }
   .sidebar-bottom { grid-area: 1 / 2; padding: 0; margin: 0; gap: 14px; border: 0; }
   .sidebar-bottom .nav-toggle { display: inline-flex; justify-content: center; width: 40px; }
   .nav-toggle .icon { width: 26px; height: 26px; }
@@ -553,7 +550,7 @@ pre { overflow: auto; padding: 18px; background: var(--code-bg); border-radius: 
   .other-name { margin-top: 12px; letter-spacing: .05em; }
   .other-name:lang(en) .affiliation { white-space: nowrap; }
   .intro { margin-top: 24px; }
-  .intro-section::after { margin: 22px 0 26px; }
+  .intro-art { margin: 22px 0 26px; }
   .section { padding-block: 24px 32px; }
   .news-row { grid-template-columns: minmax(0, 1fr); gap: 5px; }
   .back-link { font-size: 15px; }

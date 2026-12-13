@@ -204,6 +204,11 @@ def publication_list(items, lang, prefix=""):
         result += '</ul></section>'
     return result+'</div></div>'
 
+def image_set(stem, widths, extension="webp"):
+    """List the prebuilt image files by pixel width for native browser selection."""
+    return ", ".join(f"{stem}-{width}.{extension} {width}w" for width in widths)
+
+
 def members(data, lang, category):
     items = [person for person in data[lang]["people"] if person["category"] == category]
     if not items:
@@ -222,7 +227,12 @@ def members(data, lang, category):
         orcid = person.get("orcid", "")
         identity = f'<p><a href="https://orcid.org/{e(orcid)}" target="_blank" rel="noopener">ORCID: {e(orcid)}</a></p>' if orcid else ''
         avatar = LEGACY_AVATARS.get(person["avatar"], person["avatar"])
-        rows += f'<li class="person"><img class="person-avatar" src="/{e(avatar)}" alt="" loading="lazy"><div><h3>{name}</h3><p class="muted">{e(person["role"])}</p>{identity}{description}</div></li>'
+        variants = ""
+        if avatar in DEFAULT_AVATARS:
+            sizes = "(max-width: 680px) 82px, " + ("(max-width: 1040px) 100px, 132px" if rich else "112px")
+            sources = image_set(f"/assets/optimized/{Path(avatar).stem}", (272, 400))
+            variants = f' srcset="{sources}, /{e(avatar)} 724w" sizes="{sizes}"'
+        rows += f'<li class="person"><img class="person-avatar" src="/{e(avatar)}"{variants} alt="" loading="lazy"><div><h3>{name}</h3><p class="muted">{e(person["role"])}</p>{identity}{description}</div></li>'
     layout = "profiles" if rich else "roster"
     return f'<ul class="plain-list people-list {layout}">{rows}</ul>'
 
@@ -234,9 +244,19 @@ def home_content(data, lang):
     institution = f' <span class="affiliation"><span class="at">@</span> {e(t["institution"])}</span>' if t["institution"] else ""
     other = data['en' if zh else 'zh']
     other_institution = f' <span class="affiliation"><span class="at">@</span> {e(other["institution"])}</span>' if other['institution'] else ""
+    # Keep the panorama in HTML so the preload scanner can start before CSS runs.
+    assets = "../assets/" if zh else "assets/"
+    sizes = "(max-width: 840px) 91vw, (max-width: 1167px) calc(91vw - 245px), (max-width: 1560px) 70vw, 1110px"
+    avif = image_set(assets + "optimized/seu-auditorium", (720, 1120, 1600, 2240, 3813), "avif")
+    webp = image_set(assets + "seu-auditorium", (760, 1248, 1600, 2352))
     result = f'''<section id="about" class="intro-section">
       <p class="eyebrow">{e(t['eyebrow'])}</p><h1>{e(t['name'])}{institution}</h1><p class="other-name" lang="{'en' if zh else 'zh-CN'}">{e(t['other_name'])}{other_institution}</p>
       <p class="intro">{e(t['intro'])}</p><p class="about-copy">{e(t['about'])}</p>
+      <picture class="intro-art">
+        <source type="image/avif" srcset="{avif}" sizes="{sizes}">
+        <img alt="" fetchpriority="high" src="{assets}seu-auditorium-1248.webp"
+             srcset="{webp}, {assets}seu-auditorium.webp?v=hd1 3813w" sizes="{sizes}">
+      </picture>
     </section>'''
 
     return result + f'<section id="news" class="section"><h2>{names["news"]}</h2>{news_list(data, lang)}</section>'
@@ -260,6 +280,7 @@ def page_heading(lang, title, home, section):
     label = "返回首页" if lang == "zh" else "Back to home"
     prefix = home + ("../" if lang == "zh" else "")
     sketch = CAMPUS_SKETCHES.get(section, CAMPUS_SKETCHES["people"])
+    sources = image_set(f"{prefix}assets/optimized/{sketch}", (420, 768, 1152))
     # Separate warm ink from navy and turn the paper into transparency.
     ink = '''<svg aria-hidden="true" width="0" height="0" style="position:absolute">
       <defs><filter id="campus-ink" color-interpolation-filters="sRGB">
@@ -277,7 +298,9 @@ def page_heading(lang, title, home, section):
     </svg>'''
     return (f'<header class="page-heading">{ink}<a class="back-link" href="{home}">← {label}</a>'
             f'<h1>{e(title)}</h1><img class="campus-sketch" alt="" '
-            f'src="{prefix}assets/campus/{sketch}.webp?v=hd1"></header>')
+            f'src="{prefix}assets/campus/{sketch}.webp?v=hd1" srcset="{sources}" '
+            f'sizes="(max-width: 680px) 210px, (max-width: 840px) 220px, '
+            f'(max-width: 1040px) 210px, (max-width: 1520px) 25vw, 380px"></header>')
 
 
 def section_content(data, lang, page):
@@ -391,11 +414,12 @@ def render(data, lang, page="home", category=None):
 <link rel="canonical" href="{e(base + '/' + canonical_path)}">
 <link rel="alternate" hreflang="en" href="{e(base + '/' + en_path)}"><link rel="alternate" hreflang="zh-CN" href="{e(base + '/' + zh_path)}">
 <link rel="alternate" hreflang="x-default" href="{e(base + '/' + en_path)}">
-<link rel="icon" type="image/jpeg" href="{prefix}assets/logo.jpg"><script src="{prefix}assets/site.js?v=views-3"></script><link rel="stylesheet" href="{prefix}assets/style.css?v=campus-5"><link rel="stylesheet" href="{prefix}assets/appearance.css?v=campus-2">
+<link rel="icon" type="image/png" sizes="64x64" href="{prefix}assets/optimized/logo-icon.png">
+<script src="{prefix}assets/site.js?v=views-3"></script><link rel="stylesheet" href="{prefix}assets/style.css?v=campus-6"><link rel="stylesheet" href="{prefix}assets/appearance.css?v=campus-2">
 </head><body>
 <a class="skip-link" href="#main">{'跳转到正文' if zh else 'Skip to content'}</a>
 <div class="site-shell"><aside class="sidebar">
-<a class="brand" href="{local_home}" aria-label="Zhige Security Lab — 止戈安全实验室"><img class="brand-logo brand-logo-day" src="{prefix}assets/logo.jpg" width="210" height="210" alt="止戈安全实验室 · Zhige Security Lab @ SEU"><img class="brand-logo brand-logo-night" src="{prefix}assets/logo-night-hires.png" width="210" height="210" alt="止戈安全实验室 · Zhige Security Lab @ SEU"></a>
+<a class="brand" href="{local_home}" aria-label="Zhige Security Lab — 止戈安全实验室"><span class="brand-logo" aria-hidden="true"></span></a>
 <div id="navigation">
   <nav class="main-nav" aria-label="{'主导航' if zh else 'Main navigation'}">{menu}</nav>
 </div>
