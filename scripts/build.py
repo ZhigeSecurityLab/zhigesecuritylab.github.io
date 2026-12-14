@@ -415,7 +415,7 @@ def render(data, lang, page="home", category=None):
 <link rel="alternate" hreflang="en" href="{e(base + '/' + en_path)}"><link rel="alternate" hreflang="zh-CN" href="{e(base + '/' + zh_path)}">
 <link rel="alternate" hreflang="x-default" href="{e(base + '/' + en_path)}">
 <link rel="icon" type="image/png" sizes="64x64" href="{prefix}assets/optimized/logo-icon.png">
-<script src="{prefix}assets/site.js?v=views-3"></script><link rel="stylesheet" href="{prefix}assets/style.css?v=campus-6"><link rel="stylesheet" href="{prefix}assets/appearance.css?v=campus-2">
+<script src="{prefix}assets/site.js?v=views-3"></script><link rel="stylesheet" href="{prefix}assets/style.css?v=type-1"><link rel="stylesheet" href="{prefix}assets/appearance.css?v=campus-2">
 </head><body>
 <a class="skip-link" href="#main">{'跳转到正文' if zh else 'Skip to content'}</a>
 <div class="site-shell"><aside class="sidebar">
